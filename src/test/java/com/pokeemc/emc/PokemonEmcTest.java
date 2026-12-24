@@ -36,5 +36,17 @@ class PokemonEmcTest {
         assertTrue(PokemonEmcPolicy.withinPerSaleCap(3000, 3000));
         assertTrue(!PokemonEmcPolicy.withinPerSaleCap(3001, 3000));
         assertEquals(1L, PokemonEmcPolicy.saleDay(24_000L));
+        assertEquals(PokemonSaleDecision.Reject.PROTECTED, PokemonSaleDecision.evaluate(
+                false, true, false, false, false, false, false, 200, 0, 5000, 3000));
+        assertEquals(PokemonSaleDecision.Reject.PROTECTED, PokemonSaleDecision.evaluate(
+                false, false, false, false, true, false, false, 200, 0, 5000, 3000));
+        assertEquals(PokemonSaleDecision.Reject.IN_TRADE, PokemonSaleDecision.evaluate(
+                false, false, false, false, false, false, true, 200, 0, 5000, 3000));
+        assertEquals(PokemonSaleDecision.Reject.PER_SALE, PokemonSaleDecision.evaluate(
+                false, false, false, false, false, false, false, 3001, 0, 5000, 3000));
+        assertEquals(PokemonSaleDecision.Reject.DAILY, PokemonSaleDecision.evaluate(
+                false, false, false, false, false, false, false, 500, 4800, 5000, 3000));
+        assertEquals(PokemonSaleDecision.Reject.NONE, PokemonSaleDecision.evaluate(
+                false, false, false, false, false, false, false, 500, 1000, 5000, 3000));
     }
 }

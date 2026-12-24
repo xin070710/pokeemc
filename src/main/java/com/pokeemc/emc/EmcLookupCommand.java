@@ -35,7 +35,12 @@ public final class EmcLookupCommand {
                                         .then(Commands.argument("slot",
                                                         com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 6))
                                                 .executes(ctx -> sellParty(ctx.getSource(),
-                                                        com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "slot")))))
+                                                        com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "slot"),
+                                                        false))
+                                                .then(Commands.literal("confirm")
+                                                        .executes(ctx -> sellParty(ctx.getSource(),
+                                                                com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "slot"),
+                                                                true)))))
                                 .then(Commands.literal("sellstatus")
                                         .executes(ctx -> sellStatus(ctx.getSource())))
                                 .then(Commands.literal("sellpc")
@@ -45,7 +50,13 @@ public final class EmcLookupCommand {
                                                                 com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 30))
                                                         .executes(ctx -> sellPc(ctx.getSource(),
                                                                 com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "box"),
-                                                                com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "slot"))))))));
+                                                                com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "slot"),
+                                                                false))
+                                                        .then(Commands.literal("confirm")
+                                                                .executes(ctx -> sellPc(ctx.getSource(),
+                                                                        com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "box"),
+                                                                        com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "slot"),
+                                                                        true))))))));
     }
 
     private static int lookupHeld(CommandSourceStack source) {
@@ -179,7 +190,7 @@ public final class EmcLookupCommand {
         return 1;
     }
 
-    private static int sellParty(CommandSourceStack source, int slot1Based) {
+    private static int sellParty(CommandSourceStack source, int slot1Based, boolean confirm) {
         ServerPlayer player;
         try {
             player = source.getPlayerOrException();
@@ -210,12 +221,12 @@ public final class EmcLookupCommand {
             return 0;
         }
         var position = new com.pixelmonmod.pixelmon.api.storage.StoragePosition(-1, slot);
-        return sellStored(source, player, pokemon,
+        return sellStored(source, player, pokemon, confirm,
                 () -> party.set(position, null),
                 () -> party.set(position, pokemon));
     }
 
-    private static int sellPc(CommandSourceStack source, int box1Based, int slot1Based) {
+    private static int sellPc(CommandSourceStack source, int box1Based, int slot1Based, boolean confirm) {
         ServerPlayer player;
         try {
             player = source.getPlayerOrException();
@@ -244,32 +255,17 @@ public final class EmcLookupCommand {
             source.sendFailure(Component.translatable("command.poketrade.emc.sell_pc_empty", box1Based, slot1Based));
             return 0;
         }
-        return sellStored(source, player, pokemon,
+        return sellStored(source, player, pokemon, confirm,
                 () -> pc.set(box, slot, null),
                 () -> pc.set(box, slot, pokemon));
     }
 
     private static int sellStored(CommandSourceStack source, ServerPlayer player,
                                   com.pixelmonmod.pixelmon.api.pokemon.Pokemon pokemon,
-                                  Runnable remove, Runnable restore) {
-        if (pokemon.isUntradeable()
-                || PokemonEmcPolicy.protectedPokemon(pokemon.isLegendary(), pokemon.isMythical(),
-                pokemon.isUltraBeast(), pokemon.isEgg(), pokemon.isParadox())) {
-            source.sendFailure(Component.translatable("command.poketrade.emc.sell_protected",
-                    pokemon.getSpecies().getName()));
-            return 0;
-        }
+                                  boolean confirm, Runnable remove, Runnable restore) {
         var trade = com.pokeemc.trade.service.TradeRuntime.service();
-        if (trade != null && trade.snapshot(player.getUUID()).isPresent()) {
-            source.sendFailure(Component.translatable("command.poketrade.emc.sell_in_trade"));
-            return 0;
-        }
+        boolean inTrade = trade != null && trade.snapshot(player.getUUID()).isPresent();
         long value = PokemonEmc.valueOf(pokemon.getPokemonLevel(), pokemon.isShiny());
-        long perSale = com.pokeemc.config.PokeTradeConfig.pokemonSellPerSaleCap();
-        if (!PokemonEmcPolicy.withinPerSaleCap(value, perSale)) {
-            source.sendFailure(Component.translatable("command.poketrade.emc.sell_per_sale", perSale));
-            return 0;
-        }
         long day = PokemonEmcPolicy.saleDay(player.level().getGameTime());
         var tag = player.getPersistentData();
         if (tag.getLong("pokeemc_emc_day") != day) {
@@ -278,9 +274,32 @@ public final class EmcLookupCommand {
         }
         long already = tag.getLong("pokeemc_emc_sold");
         long cap = com.pokeemc.config.PokeTradeConfig.pokemonSellDailyCap();
-        if (!PokemonEmcPolicy.withinDailyCap(already, value, cap)) {
+        long perSale = com.pokeemc.config.PokeTradeConfig.pokemonSellPerSaleCap();
+        PokemonSaleDecision.Reject reject = PokemonSaleDecision.evaluate(
+                pokemon.isUntradeable(), pokemon.isLegendary(), pokemon.isMythical(),
+                pokemon.isUltraBeast(), pokemon.isEgg(), pokemon.isParadox(),
+                inTrade, value, already, cap, perSale);
+        if (reject == PokemonSaleDecision.Reject.PROTECTED) {
+            source.sendFailure(Component.translatable("command.poketrade.emc.sell_protected",
+                    pokemon.getSpecies().getName()));
+            return 0;
+        }
+        if (reject == PokemonSaleDecision.Reject.IN_TRADE) {
+            source.sendFailure(Component.translatable("command.poketrade.emc.sell_in_trade"));
+            return 0;
+        }
+        if (reject == PokemonSaleDecision.Reject.PER_SALE) {
+            source.sendFailure(Component.translatable("command.poketrade.emc.sell_per_sale", perSale));
+            return 0;
+        }
+        if (reject == PokemonSaleDecision.Reject.DAILY) {
             source.sendFailure(Component.translatable("command.poketrade.emc.sell_cap", cap));
             return 0;
+        }
+        if (!confirm) {
+            source.sendSuccess(() -> Component.translatable(
+                    "command.poketrade.emc.sell_preview", pokemon.getSpecies().getName(), value), false);
+            return 1;
         }
         String name = pokemon.getSpecies().getName();
         remove.run();

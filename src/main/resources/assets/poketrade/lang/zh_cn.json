@@ -296,6 +296,7 @@
   "command.poketrade.emc.sell_in_trade": "交易进行中，不能出售宝可梦换 EMC",
   "command.poketrade.emc.sell_per_sale": "这只宝可梦超过单笔兑换上限 %s EMC",
   "command.poketrade.emc.sell_status": "今日已兑换 %s / %s EMC，剩余 %s，单笔上限 %s",
+  "command.poketrade.emc.sell_preview": "%s 可兑换 %s EMC。确认请在命令末尾加上 confirm",
   "command.poketrade.trade.claim.partial": "已尝试领取，仍有 %s 条未送达，请整理背包后再 /poketrade trade claim",
   "command.poketrade.trade.inbox": "收件箱未领取条目：%s",
   "command.poketrade.trade.admin.recover": "已尝试恢复 %s 的交易/收件箱，仍未送达：%s",

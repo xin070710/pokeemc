@@ -649,10 +649,8 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
         pcTab.visible = view == View.OWN_ASSETS;
         pkmAdd10kButton.visible = view == View.OWN_ASSETS && assetKind == AssetPageKind.PKM;
         pkmAdd100kButton.visible = view == View.OWN_ASSETS && assetKind == AssetPageKind.PKM;
-        confirmButton.active = state.snapshot()
-                .map(s -> s.status() == com.pokeemc.trade.model.TradeStatus.OPEN
-                        || s.status() == com.pokeemc.trade.model.TradeStatus.LOCKED)
-                .orElse(false);
+        confirmButton.active = TradeScreenModel.confirmEnabled(state.snapshot().orElse(null));
+        cancelButton.active = TradeScreenModel.cancelEnabled(state.snapshot().orElse(null));
     }
 
     // ------------------------------------------------------------------ 工具

@@ -1,17 +1,17 @@
-# 版本支持说明（2026-12-24 第 7 轮复核）
+# 版本支持说明（2026-12-24 第 8 轮复核）
 
 本文只记录**已经核实存在**的版本与依赖，不把“计划支持”写成“已经支持”。
 
-数据来源（第 7 轮再次读取）：
+数据来源（第 8 轮再次读取）：
 
 - Minecraft 正式版：Mojang `version_manifest_v2.json`
 - NeoForge：`https://maven.neoforged.net/api/maven/latest/version/releases/net/neoforged/neoforge`
 - Pixelmon：https://pixelmonmod.com/downloads.php 与 Modrinth ` /v2/project/pixelmon/version`
-- ProjectE：CurseForge 文件列表（第 7 轮再次读取，官方最新仍为 1.21.1 PE1.1.0，2025-06-03）
+- ProjectE：CurseForge 文件列表（第 8 轮再次读取，官方最新仍为 1.21.1 PE1.1.0，2025-06-03）
 
 ## 当前游戏版本
 
-截至 2026-12-24 第 7 轮复核，Minecraft Java Edition **最新正式版仍是 26.4.1**（2026-12-17）。
+截至 2026-12-24 第 8 轮复核，Minecraft Java Edition **最新正式版仍是 26.4.1**（2026-12-17）。
 
 | Minecraft | 发布日 | 运行 Java | 说明 |
 |---|---|---|---|
@@ -24,7 +24,7 @@
 
 ## NeoForge
 
-| Minecraft | NeoForge 线 | 第 7 轮复核最新 | 状态 |
+| Minecraft | NeoForge 线 | 第 8 轮复核最新 | 状态 |
 |---|---|---|---|
 | 1.21.1 | 21.1.x | 21.1.268 | 稳定 |
 | 26.1.2 | 26.1.2.x | 26.1.2.130 | 稳定 |
@@ -43,7 +43,7 @@
 | ProjectE 官方 | 有（PE1.1.0） | 无新官方包 | **无官方包** |
 | 本模组自研 EMC | 有 | 代码可移植，但缺 Pixelmon | 同上 |
 
-第 7 轮没有发现 Pixelmon 或 NeoForge 的新正式组合能让本模组在 1.21.1 之后运行。缺 Pixelmon 的版本继续标为阻塞。
+第 8 轮没有发现 Pixelmon 或 NeoForge 的新正式组合能让本模组在 1.21.1 之后运行。缺 Pixelmon 的版本继续标为阻塞。
 
 ## 哪些版本现在做得到
 

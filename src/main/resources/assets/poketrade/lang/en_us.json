@@ -296,6 +296,7 @@
   "command.poketrade.emc.sell_in_trade": "You cannot sell Pokemon for EMC during a trade",
   "command.poketrade.emc.sell_per_sale": "This Pokemon exceeds the per-sale EMC cap of %s",
   "command.poketrade.emc.sell_status": "Sold %s / %s EMC today, %s remaining, per-sale cap %s",
+  "command.poketrade.emc.sell_preview": "%s can be sold for %s EMC. Add confirm to the command to sell",
   "command.poketrade.trade.claim.partial": "Claim attempted, %s entries still pending. Clear inventory and run /poketrade trade claim",
   "command.poketrade.trade.inbox": "Pending trade inbox entries: %s",
   "command.poketrade.trade.admin.recover": "Tried to recover trades/inbox for %s, still pending: %s",
