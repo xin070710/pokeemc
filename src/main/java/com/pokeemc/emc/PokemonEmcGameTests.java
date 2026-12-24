@@ -54,4 +54,36 @@ public class PokemonEmcGameTests {
         helper.assertTrue(party.get(new StoragePosition(-1, 1)) != null, "last remaining usable Pokemon stays");
         helper.succeed();
     }
+
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public static void sellpcAndPcValuationUseRealStorage(GameTestHelper helper) {
+        ServerPlayer player = FakePlayerFactory.get(helper.getLevel(), new GameProfile(
+                UUID.fromString("ffffffff-ffff-ffff-ffff-ffffffffffff"), "emcPc"));
+        var pc = StorageProxy.getPCForPlayerNow(player);
+        helper.assertTrue(pc != null && pc.getBoxCount() > 0, "Pixelmon PC storage must be available");
+        Pokemon pikachu = PokemonFactory.create(PixelmonSpecies.PIKACHU.getValue().orElseThrow());
+        Pokemon mewtwo = PokemonFactory.create(PixelmonSpecies.MEWTWO.getValue().orElseThrow());
+        pikachu.setLevel(5);
+        mewtwo.setLevel(5);
+        pc.set(0, 0, pikachu);
+        pc.set(0, 1, mewtwo);
+
+        var source = player.createCommandSourceStack().withPermission(2);
+        var commands = helper.getLevel().getServer().getCommands();
+        commands.performPrefixedCommand(source, "poketrade emc pc");
+        helper.assertTrue(pc.get(0, 0) != null && pc.get(0, 1) != null, "PC valuation must not remove Pokemon");
+
+        commands.performPrefixedCommand(source, "poketrade emc sellpc 1 1");
+        helper.assertTrue(pc.get(0, 0) != null, "PC preview must not remove Pokemon");
+
+        commands.performPrefixedCommand(source, "poketrade emc sellpc 1 2 confirm");
+        helper.assertTrue(pc.get(0, 1) != null, "PC legendary must stay");
+
+        long before = com.pokeemc.economy.PixelmonWallet.getBalance(player);
+        commands.performPrefixedCommand(source, "poketrade emc sellpc 1 1 confirm");
+        helper.assertTrue(pc.get(0, 0) == null, "confirmed PC sale removes ordinary Pokemon");
+        long after = com.pokeemc.economy.PixelmonWallet.getBalance(player);
+        helper.assertTrue(after > before, "PC sale must credit Pixelmon wallet, before=" + before + " after=" + after);
+        helper.succeed();
+    }
 }

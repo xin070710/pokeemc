@@ -315,7 +315,12 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
                 + pokemonDestLabel(s.selfDeliveryPreference().pokemonDestination());
         g.drawString(font, "交付: " + pref, leftPos + 16, topPos + imageHeight - 56, 0xAAAAAA);
         if (s.lockDeadlineEpochMillis() > 0) {
-            g.drawString(font, "锁定提交中…", leftPos + 16, topPos + imageHeight - 42, 0xFFCC66);
+            long seconds = TradeScreenModel.lockSecondsLeft(s, System.currentTimeMillis());
+            g.drawString(font, "锁定提交中，剩余 " + seconds + " 秒", leftPos + 16, topPos + imageHeight - 42, 0xFFCC66);
+        }
+        String fee = TradeScreenModel.feeLine(s);
+        if (!fee.isEmpty()) {
+            g.drawString(font, fee, leftPos + 176, topPos + imageHeight - 42, 0xFFD27A);
         }
     }
 
@@ -638,6 +643,7 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
         backButton.visible = view == View.WORKSPACE || view == View.OWN_ASSETS || view == View.INBOX;
         inboxButton.visible = view == View.DIRECTORY;
         inboxClaimButton.visible = view == View.INBOX;
+        inboxClaimButton.active = TradeScreenModel.inboxClaimEnabled(state.inboxLines().size());
         prefToggleButton.visible = view == View.WORKSPACE;
         directoryPrevButton.visible = view == View.DIRECTORY;
         directoryNextButton.visible = view == View.DIRECTORY;

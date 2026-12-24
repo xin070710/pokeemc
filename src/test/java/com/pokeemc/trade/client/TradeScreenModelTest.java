@@ -31,6 +31,24 @@ class TradeScreenModelTest {
         assertEquals(3L, TradeScreenModel.lockSecondsLeft(locked, 1_001L));
         assertEquals(0L, TradeScreenModel.lockSecondsLeft(locked, 4_000L));
         assertEquals(0L, TradeScreenModel.lockSecondsLeft(snapshot(TradeStatus.OPEN, 0L), 1_000L));
+        assertTrue(TradeScreenModel.inboxClaimEnabled(1));
+        assertTrue(!TradeScreenModel.inboxClaimEnabled(0));
+        assertEquals("", TradeScreenModel.feeLine(snapshot(TradeStatus.OPEN, 0L)));
+    }
+
+    @Test
+    void feeLineShowsFrozenQuote() {
+        var quote = new com.pokeemc.trade.model.TradeFeeQuote(
+                UUID.fromString("cccccccc-cccc-cccc-cccc-cccccccccccc"),
+                UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"),
+                1L, 30_000L, 2L, 3L, java.util.List.of(), "pkm_percentage", 1);
+        TradeSnapshotPacket base = snapshot(TradeStatus.LOCKED, 4_000L);
+        TradeSnapshotPacket withFee = new TradeSnapshotPacket(
+                base.tradeId(), base.revision(), base.status(), base.selfPlayer(), base.otherPlayer(),
+                base.selfOffer(), base.otherOffer(), base.selfConfirmed(), base.otherConfirmed(),
+                base.expiresAtEpochMillis(), base.lockDeadlineEpochMillis(),
+                base.selfCapability(), base.otherCapability(), base.selfDeliveryPreference(), quote);
+        assertEquals("手续费 左 2 / 右 3 PKM", TradeScreenModel.feeLine(withFee));
     }
 
     private static TradeSnapshotPacket snapshot(TradeStatus status, long lockDeadline) {

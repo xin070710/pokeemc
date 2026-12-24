@@ -23,6 +23,21 @@ public final class TradeScreenModel {
         return snapshot != null && snapshot.status().cancellable();
     }
 
+    public static boolean inboxClaimEnabled(int pendingLines) {
+        return pendingLines > 0;
+    }
+
+    public static String feeLine(TradeSnapshotPacket snapshot) {
+        if (snapshot == null || snapshot.feeQuote() == null) {
+            return "";
+        }
+        var quote = snapshot.feeQuote();
+        if (quote.leftPkmFee() <= 0 && quote.rightPkmFee() <= 0) {
+            return "";
+        }
+        return "手续费 左 " + quote.leftPkmFee() + " / 右 " + quote.rightPkmFee() + " PKM";
+    }
+
     public static long lockSecondsLeft(TradeSnapshotPacket snapshot, long nowEpochMillis) {
         if (snapshot == null || snapshot.status() != TradeStatus.LOCKED) {
             return 0L;
