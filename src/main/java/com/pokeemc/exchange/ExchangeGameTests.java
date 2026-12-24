@@ -286,7 +286,7 @@ public class ExchangeGameTests {
     @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
     public void learningModeRejectsUnsoldCondenserTarget(GameTestHelper helper) {
         ServerPlayer p = FakePlayerFactory.get(helper.getLevel(), new com.mojang.authlib.GameProfile(
-                UUID.fromString("abababab-abab-abab-abab-abababababab"), "learnCondenser"));
+                UUID.randomUUID(), "learnCondenser"));
         helper.setBlock(new net.minecraft.core.BlockPos(2, 1, 1),
                 com.pokeemc.registry.ModBlocks.CONDENSER.get().defaultBlockState());
         var be = helper.getLevel().getBlockEntity(helper.absolutePos(new net.minecraft.core.BlockPos(2, 1, 1)));

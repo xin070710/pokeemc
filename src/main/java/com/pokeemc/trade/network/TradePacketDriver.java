@@ -84,6 +84,14 @@ public final class TradePacketDriver {
                 () -> service.cancel(actor, new TradeId(packet.tradeId()), packet.expectedRevision()));
     }
 
+    /** 用同一个 requestId 重放确认包，断言去重不会二次锁定或二次提交。 */
+    public TradeResult replayConfirm(UUID actor, UUID requestId, UUID tradeId, long revision) {
+        ConfirmTradePacket packet = roundTrip(ConfirmTradePacket.STREAM_CODEC,
+                new ConfirmTradePacket(requestId, tradeId, revision));
+        return mutate(actor, packet.requestId(), TradeError.NONE,
+                () -> service.confirm(actor, new TradeId(packet.tradeId()), packet.expectedRevision()));
+    }
+
     /** 用同一个 requestId 重放取消包，断言去重不会二次归还。 */
     public TradeResult replayCancel(UUID actor, UUID requestId, UUID tradeId, long revision) {
         CancelTradePacket packet = roundTrip(CancelTradePacket.STREAM_CODEC,

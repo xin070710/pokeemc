@@ -178,6 +178,84 @@ public class TradeGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public static void openTradeTimeoutReturnsItemsOnce(GameTestHelper helper) {
+        Fixture fx = Fixture.create(helper.getLevel());
+        fx.a.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 3));
+        TradeId id = fx.open();
+        fx.service.offerItem(fx.idA, id, 1, 0, 3);
+        helper.assertTrue(count(fx.a, "minecraft:diamond") == 0, "offered items leave inventory");
+
+        fx.clock.advance(PlayerTrade.DEFAULT_TIMEOUT_MILLIS + 1);
+        fx.recovery.tick();
+        fx.recovery.tick();
+
+        helper.assertTrue(fx.repo.getTrade(id).isEmpty(), "expired open trade must cancel");
+        helper.assertTrue(count(fx.a, "minecraft:diamond") == 3, "timeout must return items once");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public static void shutdownFlushCommitsExpiredLockOnce(GameTestHelper helper) {
+        Fixture fx = Fixture.create(helper.getLevel());
+        fx.a.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 2));
+        fx.b.getInventory().setItem(0, new ItemStack(Items.EMERALD, 1));
+        TradeId id = fx.open();
+        long rev = fx.service.offerItem(fx.idA, id, 1, 0, 2).revision();
+        rev = fx.service.offerItem(fx.idB, id, rev, 0, 1).revision();
+        fx.service.confirm(fx.idA, id, rev);
+        fx.service.confirm(fx.idB, id, rev);
+        fx.clock.advance(PlayerTrade.LOCK_DURATION_MILLIS + 1);
+        fx.recovery.tick();
+        fx.recovery.recoverAll();
+
+        helper.assertTrue(fx.repo.getTrade(id).isEmpty(), "shutdown flush must finish expired lock");
+        helper.assertTrue(count(fx.b, "minecraft:diamond") == 2, "B receives diamonds once");
+        helper.assertTrue(count(fx.a, "minecraft:emerald") == 1, "A receives emerald once");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public static void realPcPokemonTradeSwapsOnce(GameTestHelper helper) {
+        Fixture fx = Fixture.createWithPokemon(helper.getLevel(),
+                UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa5"),
+                UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb6"));
+        var pcA = com.pixelmonmod.pixelmon.api.storage.StorageProxy.getPCForPlayerNow(fx.a);
+        var pcB = com.pixelmonmod.pixelmon.api.storage.StorageProxy.getPCForPlayerNow(fx.b);
+        helper.assertTrue(pcA != null && pcB != null, "Pixelmon PC storage must be available");
+        var pikachu = com.pixelmonmod.pixelmon.api.pokemon.PokemonFactory.create(
+                com.pixelmonmod.pixelmon.api.registries.PixelmonSpecies.PIKACHU.getValue().orElseThrow());
+        var eevee = com.pixelmonmod.pixelmon.api.pokemon.PokemonFactory.create(
+                com.pixelmonmod.pixelmon.api.registries.PixelmonSpecies.get("eevee").orElseThrow().getValue().orElseThrow());
+        pikachu.setLevel(5);
+        eevee.setLevel(5);
+        pcA.set(0, 0, pikachu);
+        pcB.set(0, 0, eevee);
+
+        TradeId id = fx.open();
+        long rev = fx.service.offerPokemon(fx.idA, id, 1,
+                com.pokeemc.trade.service.PokemonLocator.pc(0, 0)).revision();
+        rev = fx.service.offerPokemon(fx.idB, id, rev,
+                com.pokeemc.trade.service.PokemonLocator.pc(0, 0)).revision();
+        fx.service.confirm(fx.idA, id, rev);
+        fx.service.confirm(fx.idB, id, rev);
+        fx.clock.advance(PlayerTrade.LOCK_DURATION_MILLIS + 1);
+        fx.recovery.tick();
+
+        helper.assertTrue(fx.repo.getTrade(id).isEmpty(), "PC pokemon trade must commit");
+        var partyA = com.pixelmonmod.pixelmon.api.storage.StorageProxy.getPartyNow(fx.a);
+        var partyB = com.pixelmonmod.pixelmon.api.storage.StorageProxy.getPartyNow(fx.b);
+        helper.assertTrue(pcHasSpecies(pcA, "eevee") || hasSpecies(partyA, "eevee"),
+                "A receives B's PC Pokemon once");
+        helper.assertTrue(pcHasSpecies(pcB, "pikachu") || hasSpecies(partyB, "pikachu"),
+                "B receives A's PC Pokemon once");
+        helper.assertTrue(!pcHasSpecies(pcA, "pikachu") && !hasSpecies(partyA, "pikachu"),
+                "A must not keep the offered Pikachu");
+        helper.assertTrue(!pcHasSpecies(pcB, "eevee") && !hasSpecies(partyB, "eevee"),
+                "B must not keep the offered Eevee");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
     public static void feeCommitChargesPercent(GameTestHelper helper) {
         Fixture fx = Fixture.createWithFee(helper.getLevel(), 5);
         fx.resolver.credit(fx.idA, 100);
@@ -401,6 +479,19 @@ public class TradeGameTests {
         helper.succeed();
     }
 
+    private static boolean pcHasSpecies(com.pixelmonmod.pixelmon.api.storage.PCStorage pc, String species) {
+        for (int box = 0; box < pc.getBoxCount(); box++) {
+            var pcBox = pc.getBox(box);
+            for (int slot = 0; slot < pcBox.maxSize(); slot++) {
+                var pokemon = pcBox.get(slot);
+                if (pokemon != null && species.equalsIgnoreCase(pokemon.getSpecies().getName())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     private static boolean hasSpecies(com.pixelmonmod.pixelmon.api.storage.PlayerPartyStorage party, String species) {
         for (int i = 0; i < 6; i++) {
             var pokemon = party.get(new com.pixelmonmod.pixelmon.api.storage.StoragePosition(-1, i));
@@ -456,9 +547,13 @@ public class TradeGameTests {
         }
 
         static Fixture createWithPokemon(ServerLevel level) {
-            return create(level, 0, true,
+            return createWithPokemon(level,
                     UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa3"),
                     UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb4"));
+        }
+
+        static Fixture createWithPokemon(ServerLevel level, UUID idA, UUID idB) {
+            return create(level, 0, true, idA, idB);
         }
 
         static Fixture create(ServerLevel level, int feePercent) {

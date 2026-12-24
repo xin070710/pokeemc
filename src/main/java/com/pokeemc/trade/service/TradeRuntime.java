@@ -50,6 +50,15 @@ public final class TradeRuntime {
         return r == null ? "Player" + playerId.toString().substring(0, 8) : r.displayName(playerId);
     }
 
+    /**
+     * 关服前再推进一次活动交易。已到期的锁定会提交，未提交交易保持可恢复状态，
+     * 随后由世界存档把 SavedData 写盘。
+     */
+    public static void flushOnShutdown() {
+        tick();
+        recoverAllOnStartup();
+    }
+
     /** 服务端启动完成后：恢复所有活动交易 */
     public static void recoverAllOnStartup() {
         TradeRecoveryService r = recovery;

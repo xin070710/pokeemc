@@ -43,6 +43,7 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.slf4j.Logger;
 import com.mojang.logging.LogUtils;
@@ -119,6 +120,7 @@ public class PokeEMC {
         NeoForge.EVENT_BUS.addListener(this::onPlayerLoggedIn);
         NeoForge.EVENT_BUS.addListener(this::onPlayerLoggedOut);
         NeoForge.EVENT_BUS.addListener(this::onServerTickTradeSweep);
+        NeoForge.EVENT_BUS.addListener(this::onServerStoppingTradeFlush);
 
         // Task 11 自动化守卫：mod bus HIGHEST 接管内置容器 capability，
         // 游戏 tick 冲刷自动化审计聚合计数
@@ -225,6 +227,11 @@ public class PokeEMC {
                 TradeNetworkHandlers.syncPlayer(server, counterpart, tradeId);
             }
         });
+    }
+
+    /** 关服前推进活动交易，避免到期锁定停在未提交状态。 */
+    private void onServerStoppingTradeFlush(final ServerStoppingEvent event) {
+        TradeRuntime.flushOnShutdown();
     }
 
     /** 服务端 tick：按配置间隔推进锁定提交、进行中交易与过期/掉线取消 */

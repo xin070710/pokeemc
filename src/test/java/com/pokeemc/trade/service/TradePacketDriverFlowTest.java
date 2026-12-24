@@ -145,6 +145,28 @@ class TradePacketDriverFlowTest {
     }
 
     @Test
+    void duplicateConfirmPacketDoesNotLockTwiceOrSwapEarly() {
+        resolver.inventory(A).set(0, snapshot("minecraft:diamond", 2));
+        resolver.inventory(B).set(0, snapshot("minecraft:emerald", 1));
+        var created = driver.create(A, B);
+        UUID tradeId = created.tradeId().value();
+        driver.accept(B, tradeId, 0);
+        long rev = driver.offerItem(A, tradeId, 1, 0, 2).revision();
+        rev = driver.offerItem(B, tradeId, rev, 0, 1).revision();
+
+        UUID confirmId = UUID.randomUUID();
+        assertTrue(driver.replayConfirm(A, confirmId, tradeId, rev).success());
+        assertTrue(driver.replayConfirm(A, confirmId, tradeId, rev).success());
+        assertEquals(TradeStatus.OPEN, clientA.snapshot().orElseThrow().status());
+        assertTrue(clientA.snapshot().orElseThrow().selfConfirmed());
+        assertTrue(driver.confirm(B, tradeId, rev).success());
+        assertEquals(TradeStatus.LOCKED, clientA.snapshot().orElseThrow().status());
+        assertEquals(TradeStatus.LOCKED, clientB.snapshot().orElseThrow().status());
+        assertTrue(!resolver.inventory(B).hasItem("minecraft:diamond", 1));
+        assertTrue(!resolver.inventory(A).hasItem("minecraft:emerald", 1));
+    }
+
+    @Test
     void offerAfterLockIsRejectedAndEscrowStaysPut() {
         resolver.inventory(A).set(0, snapshot("minecraft:diamond", 2));
         resolver.inventory(B).set(0, snapshot("minecraft:emerald", 1));
