@@ -84,6 +84,15 @@ class TradePacketDriverFlowTest {
         assertTrue(driver.confirm(B, tradeId, rev).success());
         assertEquals(TradeStatus.LOCKED, clientA.snapshot().orElseThrow().status());
         assertEquals(TradeStatus.LOCKED, clientB.snapshot().orElseThrow().status());
+        assertEquals(clientA.snapshot().orElseThrow().revision(), clientB.snapshot().orElseThrow().revision());
+        assertEquals(clientA.snapshot().orElseThrow().lockDeadlineEpochMillis(),
+                clientB.snapshot().orElseThrow().lockDeadlineEpochMillis());
+        assertTrue(clientA.snapshot().orElseThrow().selfConfirmed());
+        assertTrue(clientB.snapshot().orElseThrow().selfConfirmed());
+        assertTrue(com.pokeemc.trade.client.TradeScreenModel.confirmEnabled(clientA.snapshot().orElseThrow()));
+        assertTrue(com.pokeemc.trade.client.TradeScreenModel.confirmEnabled(clientB.snapshot().orElseThrow()));
+        assertTrue(com.pokeemc.trade.client.TradeScreenModel.lockSecondsLeft(
+                clientA.snapshot().orElseThrow(), clock.millis()) > 0);
 
         clock.advance(PlayerTrade.LOCK_DURATION_MILLIS + 1);
         recovery.tick();

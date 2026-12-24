@@ -2803,9 +2803,7 @@ public class ExchangeScreen extends AbstractContainerScreen<ExchangeMenu>
         if (visibleCatalog.isEmpty()) {
             // [CHANGED] 会话 #21-H 修订：目录为空时按模式分流提示——学习模式下目录可能
             // 因「尚未出售任何物品」而空，给出可操作的引导（先卖一件）；否则走通用无匹配。
-            String key = "LEARNING".equals(this.catalogMode)
-                    ? "poketrade.exchange.catalog.empty.learning"
-                    : "poketrade.exchange.search.none";
+            String key = com.pokeemc.exchange.LearningModeHints.emptyCatalogKey(this.catalogMode);
             String none = this.font.plainSubstrByWidth(
                     t(key),
                     Math.max(16, layout.catalogGrid().width() - 4));
@@ -2877,9 +2875,7 @@ public class ExchangeScreen extends AbstractContainerScreen<ExchangeMenu>
 
     /** [NEW] 会话 #21-H：目录模式 → tooltip 翻译键（未知模式回退 unknown 说明，带 %s 原值）。 */
     private static String modeTipKey(String mode) {
-        return "LEARNING".equals(mode) ? "poketrade.exchange.mode.learning.tip"
-                : "FULL".equals(mode) ? "poketrade.exchange.mode.full.tip"
-                : "poketrade.exchange.mode.unknown.tip";
+        return com.pokeemc.exchange.LearningModeHints.tipKey(mode);
     }
 
     /** [CHANGED] Bug F：目录分类现为可翻译键（itemGroup.* / 模组 tab 键），按当前语言本地化；

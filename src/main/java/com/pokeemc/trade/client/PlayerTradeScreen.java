@@ -80,8 +80,8 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
 
     public PlayerTradeScreen(PlayerTradeMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
-        imageWidth = 320;
-        imageHeight = 220;
+        imageWidth = TradeScreenLayout.WIDTH;
+        imageHeight = TradeScreenLayout.HEIGHT;
     }
 
     @Override
@@ -313,14 +313,15 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
         // 交付偏好（本地化短名）
         String pref = destLabel(s.selfDeliveryPreference().itemDestination()) + " / "
                 + pokemonDestLabel(s.selfDeliveryPreference().pokemonDestination());
-        g.drawString(font, "交付: " + pref, leftPos + 16, topPos + imageHeight - 56, 0xAAAAAA);
+        g.drawString(font, "交付: " + pref, leftPos + TradeScreenLayout.TEXT_X, topPos + TradeScreenLayout.DELIVERY_Y, 0xAAAAAA);
         if (s.lockDeadlineEpochMillis() > 0) {
             long seconds = TradeScreenModel.lockSecondsLeft(s, System.currentTimeMillis());
-            g.drawString(font, "锁定提交中，剩余 " + seconds + " 秒", leftPos + 16, topPos + imageHeight - 42, 0xFFCC66);
+            g.drawString(font, "锁定提交中，剩余 " + seconds + " 秒",
+                    leftPos + TradeScreenLayout.TEXT_X, topPos + TradeScreenLayout.STATUS_Y, 0xFFCC66);
         }
         String fee = TradeScreenModel.feeLine(s);
         if (!fee.isEmpty()) {
-            g.drawString(font, fee, leftPos + 176, topPos + imageHeight - 42, 0xFFD27A);
+            g.drawString(font, fee, leftPos + TradeScreenLayout.FEE_X, topPos + TradeScreenLayout.STATUS_Y, 0xFFD27A);
         }
     }
 
