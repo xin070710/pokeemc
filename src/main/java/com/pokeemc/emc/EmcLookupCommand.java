@@ -311,7 +311,30 @@ public final class EmcLookupCommand {
         tag.putLong("pokeemc_emc_sold", already + value);
         source.sendSuccess(() -> Component.translatable(
                 "command.poketrade.emc.sell_ok", name, value, cap - already - value), false);
+        PartyQuote remain = partyQuote(player);
+        source.sendSuccess(() -> Component.translatable(
+                "command.poketrade.emc.sell_remain_party", remain.count(), remain.total()), false);
         return 1;
+    }
+
+    private static PartyQuote partyQuote(ServerPlayer player) {
+        var party = com.pixelmonmod.pixelmon.api.storage.StorageProxy.getPartyNow(player);
+        long total = 0;
+        int counted = 0;
+        if (party != null) {
+            for (int i = 0; i < 6; i++) {
+                var pokemon = party.get(new com.pixelmonmod.pixelmon.api.storage.StoragePosition(-1, i));
+                if (pokemon == null) {
+                    continue;
+                }
+                total = EmcMath.addExact(total, PokemonEmc.valueOf(pokemon.getPokemonLevel(), pokemon.isShiny()));
+                counted++;
+            }
+        }
+        return new PartyQuote(counted, total);
+    }
+
+    private record PartyQuote(int count, long total) {
     }
 
     private static int sellStatus(CommandSourceStack source) {

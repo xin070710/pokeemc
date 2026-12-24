@@ -54,6 +54,8 @@ public class PokemonEmcGameTests {
         helper.assertTrue(party.get(new StoragePosition(-1, 1)) != null, "last remaining usable Pokemon stays");
         helper.assertTrue(com.pokeemc.exchange.history.SalesHistory.soldItems(player.getUUID()).isEmpty(),
                 "Pokemon EMC sale must not write exchange learning history");
+        commands.performPrefixedCommand(source, "poketrade emc party");
+        helper.assertTrue(party.get(new StoragePosition(-1, 1)) != null, "party valuation after sale must keep remaining Pokemon");
         helper.succeed();
     }
 

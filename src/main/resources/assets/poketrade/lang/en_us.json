@@ -292,6 +292,7 @@
   "command.poketrade.emc.sell_cap": "Daily Pokemon EMC cap reached: %s",
   "command.poketrade.emc.sell_wallet": "Wallet credit failed; Pokemon was returned",
   "command.poketrade.emc.sell_ok": "Sold %s for %s EMC, remaining daily cap %s. Selling a Pokemon does not unlock learning-mode item buyback",
+  "command.poketrade.emc.sell_remain_party": "Party after sale: %s Pokemon, %s EMC total",
   "command.poketrade.emc.sell_pc_empty": "PC box %s slot %s is empty or missing",
   "command.poketrade.emc.sell_in_trade": "You cannot sell Pokemon for EMC during a trade",
   "command.poketrade.emc.sell_per_sale": "This Pokemon exceeds the per-sale EMC cap of %s",

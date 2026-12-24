@@ -292,6 +292,7 @@
   "command.poketrade.emc.sell_cap": "今日宝可梦兑换已达上限 %s EMC",
   "command.poketrade.emc.sell_wallet": "钱包入账失败，宝可梦已归还",
   "command.poketrade.emc.sell_ok": "已将 %s 兑换为 %s EMC，今日剩余额度 %s。宝可梦出售不会解锁学习模式的物品买回",
+  "command.poketrade.emc.sell_remain_party": "出售后队伍剩余 %s 只，合计 %s EMC",
   "command.poketrade.emc.sell_pc_empty": "PC 第 %s 箱第 %s 格是空的或不存在",
   "command.poketrade.emc.sell_in_trade": "交易进行中，不能出售宝可梦换 EMC",
   "command.poketrade.emc.sell_per_sale": "这只宝可梦超过单笔兑换上限 %s EMC",
