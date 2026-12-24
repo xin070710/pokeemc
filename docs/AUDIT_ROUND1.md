@@ -1,5 +1,7 @@
 # 第 1 轮审计
 
+第 2 轮更新见文末。
+
 日期：2026-12-24
 
 ## 仓库原来是什么状态
@@ -31,3 +33,9 @@
 ## 版本结论
 
 见 [`VERSION_SUPPORT.md`](VERSION_SUPPORT.md)。能做的是 1.21.1。26.x 被 Pixelmon 缺席卡住，不能假装支持。
+
+## 第 2 轮补记
+
+- 再次核实 Pixelmon / NeoForge / Minecraft 版本，结论未变。
+- 钱包幂等、手续费开关、收件箱提示、交易 GameTest 已补上。
+- `./gradlew build` 与 `runGameTestServer` 均通过。

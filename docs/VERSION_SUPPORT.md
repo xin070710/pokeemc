@@ -1,19 +1,17 @@
-# 版本支持说明（2026-12-24 核实）
+# 版本支持说明（2026-12-24 第 2 轮复核）
 
 本文只记录**已经核实存在**的版本与依赖，不把“计划支持”写成“已经支持”。
 
-数据来源：
+数据来源（第 2 轮再次读取）：
 
-- Minecraft 正式版：Mojang `version_manifest_v2.json`（读取日 2026-12-24）
-- NeoForge：`https://maven.neoforged.net/releases/net/neoforged/neoforge/maven-metadata.xml`
-- Pixelmon：https://pixelmonmod.com/downloads.php 与 Modrinth 项目页
-- ProjectE：CurseForge 文件列表（官方最新仍为 1.21.1 / 2025-06-03）
+- Minecraft 正式版：Mojang `version_manifest_v2.json`
+- NeoForge：`https://maven.neoforged.net/api/maven/latest/version/releases/net/neoforged/neoforge`
+- Pixelmon：https://pixelmonmod.com/downloads.php 与 Modrinth ` /v2/project/pixelmon/version`
+- ProjectE：CurseForge 文件列表
 
 ## 当前游戏版本
 
-截至 2026-12-24，Minecraft Java Edition **最新正式版是 26.4.1**（2026-12-17），不是 26.3。
-
-Mojang 在 2026 年改用年份编号。1.21.11 之后没有 1.22，下一正式版是 26.1。
+截至 2026-12-24 第 2 轮复核，Minecraft Java Edition **最新正式版仍是 26.4.1**（2026-12-17）。
 
 | Minecraft | 发布日 | 运行 Java | 说明 |
 |---|---|---|---|
@@ -21,61 +19,44 @@ Mojang 在 2026 年改用年份编号。1.21.11 之后没有 1.22，下一正式
 | 1.21.11 | 2025-12-09 | 21 | 1.21 线最后正式版 |
 | 26.1 / 26.1.1 / 26.1.2 | 2026-03-24 起 | 25 | 年份编号第一季 |
 | 26.2 | 2026-06-16 | 25 | |
-| 26.3 | 2026-09-15 | 25 | 任务描述中的“到 26.3”已落后于现状 |
+| 26.3 | 2026-09-15 | 25 | |
 | 26.4 / 26.4.1 | 2026-12-08 / 2026-12-17 | 25 | 当前最新 |
 
 ## NeoForge
 
-| Minecraft | NeoForge 线 | 2026-12-24 最新 | 状态 |
+| Minecraft | NeoForge 线 | 第 2 轮复核最新 | 状态 |
 |---|---|---|---|
 | 1.21.1 | 21.1.x | 21.1.268 | 稳定 |
-| 1.21.11 | 21.11.x | 21.11.48 | 稳定 |
 | 26.1.2 | 26.1.2.x | 26.1.2.130 | 稳定 |
 | 26.2 | 26.2.0.x | 26.2.0.95 | 稳定 |
 | 26.3 | 26.3.0.x | 26.3.0.119 | 稳定 |
 | 26.4 / 26.4.1 | 26.4.x | 26.4.1.5-beta | **仍是 beta** |
 
-本仓库当前编译基线仍是 **NeoForge 21.1.248**（Pixelmon 9.4.x 要求 ≥ 21.1.248）。
+本仓库编译基线仍是 **NeoForge 21.1.248**（Pixelmon 9.4.x 要求 ≥ 21.1.248）。
 
 ## 硬依赖是否存在
 
-PokeEMC 的玩法是 **Pixelmon × EMC**。`neoforge.mods.toml` 把 Pixelmon 标为 required。没有对应版本的 Pixelmon，就不能宣称该 Minecraft 版本“可玩”。
-
 | 依赖 | 1.21.1 | 1.21.2–1.21.11 | 26.1–26.4.1 |
 |---|---|---|---|
-| Pixelmon 官方 | **有**（最新 9.4.5，2026-12-21） | **无** | **无** |
-| Cobblemon 官方（备选宝可梦模组） | 有（1.8.4） | 无 | 无 |
-| ProjectE 官方 | 有（PE1.1.0，2025-06-03） | 无新官方包 | **无官方包** |
-| 本模组自研 EMC | 有，不依赖 ProjectE | 代码可移植，但缺 Pixelmon | 同上 |
+| Pixelmon 官方 | **有**（最新仍为 9.4.5，2026-12-21；Modrinth 游戏版本只有 1.12.2 / 1.16.5 / 1.20.1 / 1.20.2 / 1.21.1） | **无** | **无** |
+| Cobblemon 官方 | 有（1.8.4，第 1 轮记录） | 无 | 无 |
+| ProjectE 官方 | 有（PE1.1.0） | 无新官方包 | **无官方包** |
+| 本模组自研 EMC | 有 | 代码可移植，但缺 Pixelmon | 同上 |
 
-ProjectE **不是**本模组的硬依赖。PokeEMC 自己实现了 PKM/EMC 价值、转化桌和凝聚器。缺 ProjectE 不会单独卡死某个版本；缺 Pixelmon 会。
-
-社区里能看到 Equivox、ProjectE-Reforged 等非官方 EMC 移植，以及个别 Cobblemon 社区分支。它们不是 Pixelmon，也不能让本模组在 26.x 上变成“已支持”。
+第 2 轮没有发现 Pixelmon 或官方 ProjectE 的新游戏版本。缺 Pixelmon 的版本继续标为阻塞。
 
 ## 哪些版本现在做得到
 
 | 目标 | 结论 | 原因 |
 |---|---|---|
-| NeoForge 1.21.1 + Pixelmon 9.3+ | **可支持，本轮继续打磨** | 加载器、Pixelmon、Java 21 都存在 |
+| NeoForge 1.21.1 + Pixelmon 9.3+ | **可支持，继续打磨** | 加载器、Pixelmon、Java 21 都存在 |
 | 1.21.2–1.21.11 | **阻塞** | NeoForge 有，Pixelmon 没有官方包 |
 | 26.1 / 26.2 / 26.3 | **阻塞** | NeoForge 有，但 Java 25 + 未混淆映射，且 Pixelmon 没有官方包 |
 | 26.4 / 26.4.1 | **阻塞** | 同上，且 NeoForge 仍是 beta |
-| “当前版本 + 之后所有版本直到 26.3” | **不能诚实宣称** | 最新已是 26.4.1；宝可梦前置停在 1.21.1 |
-
-在 Pixelmon 发布对应版本之前，任何 26.x 的 PokeEMC 构建都只能是实验性空壳，不能当作产品支持。
-
-## 多版本策略（现在开始铺路，但不假装已经移植）
-
-1. **单一可玩目标：1.21.1。** 先把交易、EMC、仓储做成稳定产品。
-2. **核心与平台分离。** 交易状态机、收件箱、EMC 算术、价格规则已经尽量不碰客户端。后续移植时优先搬这些模块。
-3. **Pixelmon 适配层。** 钱包、队伍/PC、球种身份集中在少数类。Pixelmon 若出 26.x，只换适配层，不重写经济。
-4. **ProjectE 保持可选。** 继续用自研 EMC；若某版本出现可靠的 ProjectE/等价交换移植，再做软兼容，不改成硬依赖。
-5. **不做假支持。** 版本范围、加载器声明、README 只写已经能启动并跑通的组合。
-6. **Pixelmon 一旦发布新版本，再开对应 NeoForge 模块。** 在那之前，把时间用在 1.21.1 的正确性和玩法上。
 
 ## 本仓库当前声明
 
 - 游戏版本：仅 **1.21.1**
 - 加载器：仅 **NeoForge 21.1.x**
 - 前置：必须安装 **Pixelmon**
-- 协议版本：**8**（客户端与服务端必须一致）
+- 协议版本：**9**（客户端与服务端必须一致）

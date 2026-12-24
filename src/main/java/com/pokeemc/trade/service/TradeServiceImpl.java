@@ -622,6 +622,18 @@ public final class TradeServiceImpl implements TradeService {
     }
 
     @Override
+    public int pendingInboxCount(UUID playerId) {
+        threadChecker.check();
+        int pending = 0;
+        for (InboxEntry entry : repo.inboxOf(playerId)) {
+            if (entry.state() != InboxEntry.InboxState.DELIVERED) {
+                pending++;
+            }
+        }
+        return pending;
+    }
+
+    @Override
     public Optional<TradeSnapshot> snapshot(UUID playerId) {
         Optional<PlayerTrade> opt = repo.findTradeOf(playerId);
         return opt.map(trade -> {

@@ -64,8 +64,7 @@ public final class PkmEscrowGateway {
                 return Outcome.ok(rehydrate(existing.get()));
             }
             if (st == OperationState.PENDING) {
-                // 崩溃遗留：无法确定借记是否已应用，交人工处理
-                return Outcome.fail(TradeError.REQUIRES_ADMIN);
+                return retryPendingDebit(port, ledger, existing.get(), owner, amount, operationId);
             }
             // ROLLED_BACK：上次失败，允许重新借记
         }
@@ -85,7 +84,7 @@ public final class PkmEscrowGateway {
         OperationEntry pending = OperationEntry.record(
                 operationId, OP_DEBIT, tradeId, assetId, owner, amount, "escrow-debit", now);
         ledger.record(pending);
-        if (account.debit(amount)) {
+        if (account.debit(operationId, amount)) {
             ledger.update(pending.withState(OperationState.APPLIED));
             return Outcome.ok(new PkmAsset(assetId, owner, amount, operationId, true));
         }
@@ -133,7 +132,7 @@ public final class PkmEscrowGateway {
                 return Outcome.ok(null); // 幂等成功
             }
             if (st == OperationState.PENDING) {
-                return Outcome.fail(TradeError.REQUIRES_ADMIN);
+                return retryPendingCredit(port, ledger, existing.get(), recipient, asset, operationId);
             }
             // ROLLED_BACK：允许重试
         }
@@ -149,9 +148,48 @@ public final class PkmEscrowGateway {
                 operationId, OP_CREDIT, tradeId, asset.assetId(), recipient,
                 asset.amount(), "escrow-credit", now);
         ledger.record(pending);
-        if (account.credit(asset.amount())) {
+        if (account.credit(operationId, asset.amount())) {
             ledger.update(pending.withState(OperationState.APPLIED));
             // 退款（贷记回原所有者）即取消托管：回滚原借记操作，使同一幂等键可重新托管
+            if (recipient.equals(asset.originalOwner())) {
+                ledger.get(asset.debitOperationId()).ifPresent(debit ->
+                        ledger.update(debit.withState(OperationState.ROLLED_BACK)));
+            }
+            return Outcome.ok(null);
+        }
+        ledger.update(pending.withState(OperationState.ROLLED_BACK));
+        return Outcome.fail(TradeError.PKM_DEBIT_FAILED);
+    }
+
+    /**
+     * PENDING 借记重试：幂等钱包用同一 operation id 再执行一次。
+     * 若上次其实已扣款，包装层直接返回成功且不再扣；若上次没扣，这次补扣。
+     * 非幂等后端仍无法判断，继续交人工。
+     */
+    private static Outcome<PkmAsset> retryPendingDebit(WalletPort port, OperationLedger ledger,
+                                                       OperationEntry pending, UUID owner,
+                                                       long amount, String operationId) {
+        Optional<WalletAccount> accountOpt = port.find(owner);
+        if (accountOpt.isEmpty() || !accountOpt.get().supportsIdempotency()) {
+            return Outcome.fail(TradeError.REQUIRES_ADMIN);
+        }
+        if (accountOpt.get().debit(operationId, amount)) {
+            ledger.update(pending.withState(OperationState.APPLIED));
+            return Outcome.ok(rehydrate(pending.withState(OperationState.APPLIED)));
+        }
+        ledger.update(pending.withState(OperationState.ROLLED_BACK));
+        return Outcome.fail(TradeError.PKM_DEBIT_FAILED);
+    }
+
+    private static Outcome<Void> retryPendingCredit(WalletPort port, OperationLedger ledger,
+                                                    OperationEntry pending, UUID recipient,
+                                                    PkmAsset asset, String operationId) {
+        Optional<WalletAccount> accountOpt = port.find(recipient);
+        if (accountOpt.isEmpty() || !accountOpt.get().supportsIdempotency()) {
+            return Outcome.fail(TradeError.REQUIRES_ADMIN);
+        }
+        if (accountOpt.get().credit(operationId, asset.amount())) {
+            ledger.update(pending.withState(OperationState.APPLIED));
             if (recipient.equals(asset.originalOwner())) {
                 ledger.get(asset.debitOperationId()).ifPresent(debit ->
                         ledger.update(debit.withState(OperationState.ROLLED_BACK)));

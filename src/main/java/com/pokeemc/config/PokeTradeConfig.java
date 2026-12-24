@@ -188,7 +188,7 @@ public final class PokeTradeConfig {
                 .comment("交易过期扫描间隔（tick）", "默认: 20（约 1 秒）")
                 .defineInRange("sweepIntervalTicks", 20, 1, 6000);
         TRADE_FEE_PERCENT = builder
-                .comment("PKM 百分比手续费（%）。预留项：当前生产钱包不支持幂等，>0 时仅记录警告并继续零手续费", "默认: 0")
+                .comment("PKM 百分比手续费（%）。0=关闭。钱包已用幂等账本包装，>0 时按百分比收取", "默认: 0")
                 .defineInRange("feePercent", 0, 0, 100);
         builder.pop();
 

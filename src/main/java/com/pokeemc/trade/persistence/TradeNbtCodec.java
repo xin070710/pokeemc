@@ -99,6 +99,12 @@ public final class TradeNbtCodec {
             preferencesTag.add(pref);
         }
         root.put("preferences", preferencesTag);
+
+        ListTag walletOpsTag = new ListTag();
+        for (String opId : data.walletOpsView()) {
+            walletOpsTag.add(net.minecraft.nbt.StringTag.valueOf(opId));
+        }
+        root.put("walletOps", walletOpsTag);
         return root;
     }
 
@@ -165,6 +171,12 @@ public final class TradeNbtCodec {
             } catch (Exception e) {
                 TradeSavedData.LOGGER.warn("Skipping corrupt preference entry {}: {}", i, e.toString());
             }
+        }
+
+        ListTag walletOpsTag = root.getList("walletOps", Tag.TAG_STRING);
+        checkSize("walletOps", walletOpsTag.size(), TradeSavedData.MAX_WALLET_OPS);
+        for (int i = 0; i < walletOpsTag.size(); i++) {
+            data.restoreWalletOp(walletOpsTag.getString(i));
         }
     }
 

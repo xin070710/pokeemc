@@ -158,7 +158,11 @@ public final class PkmPercentageFeePolicy implements TradeFeePolicy {
         OperationEntry op = OperationEntry.record(opId, OP_FEE_RESERVE, quote.tradeId(),
                 null, playerId, fee, "fee reserve " + side, now);
         ledger.record(op);
-        if (!account.get().debit(fee)) {
+        if (!account.get().supportsIdempotency()) {
+            ledger.update(op.withState(OperationEntry.OperationState.ROLLED_BACK));
+            return TradeError.PKM_ESCROW_UNSUPPORTED;
+        }
+        if (!account.get().debit(opId, fee)) {
             ledger.update(op.withState(OperationEntry.OperationState.ROLLED_BACK));
             return TradeError.PKM_DEBIT_FAILED;
         }
@@ -179,7 +183,7 @@ public final class PkmPercentageFeePolicy implements TradeFeePolicy {
                 reserve.assetId(), reserve.playerId(), reserve.amount(), "fee refund", now);
         ledger.record(credit);
         Optional<WalletAccount> account = wallet.find(reserve.playerId());
-        if (account.isPresent() && account.get().credit(reserve.amount())) {
+        if (account.isPresent() && account.get().credit(creditId, reserve.amount())) {
             ledger.update(credit.withState(OperationEntry.OperationState.APPLIED));
             ledger.update(reserve.withState(OperationEntry.OperationState.ROLLED_BACK));
         } else {

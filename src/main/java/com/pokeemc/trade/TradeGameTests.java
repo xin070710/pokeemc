@@ -1,0 +1,256 @@
+package com.pokeemc.trade;
+
+import com.mojang.authlib.GameProfile;
+import com.pokeemc.trade.asset.MinecraftPlayerInventoryStore;
+import com.pokeemc.trade.asset.PlayerInventoryStore;
+import com.pokeemc.trade.asset.PokemonStoragePort;
+import com.pokeemc.trade.asset.WalletPort;
+import com.pokeemc.trade.model.PlayerTrade;
+import com.pokeemc.trade.model.TradeId;
+import com.pokeemc.trade.model.TradeStatus;
+import com.pokeemc.trade.service.NoFeePolicy;
+import com.pokeemc.trade.service.PlayerStorageResolver;
+import com.pokeemc.trade.service.ThreadChecker;
+import com.pokeemc.trade.service.TradeCapabilityService;
+import com.pokeemc.trade.service.TradeRecoveryService;
+import com.pokeemc.trade.service.TradeServiceImpl;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+
+import java.time.Clock;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * 玩家交易 GameTest：在真实 Minecraft 背包上走邀请 → 报价 → 确认 → 锁定提交，
+ * 以及掉线取消后资产回到原主。使用独立 FakePlayer，不依赖 GameTest 在线列表。
+ */
+@GameTestHolder("poketrade")
+@PrefixGameTestTemplate(false)
+public class TradeGameTests {
+
+    private static final String BATCH = "trade";
+
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public static void itemTradeCommitsAfterLock(GameTestHelper helper) {
+        Fixture fx = Fixture.create(helper.getLevel());
+        fx.a.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 3));
+        fx.b.getInventory().setItem(0, new ItemStack(Items.EMERALD, 2));
+
+        TradeId id = fx.open();
+        long rev = fx.service.offerItem(fx.idA, id, 1, 0, 3).revision();
+        rev = fx.service.offerItem(fx.idB, id, rev, 0, 2).revision();
+        fx.service.confirm(fx.idA, id, rev);
+        fx.service.confirm(fx.idB, id, rev);
+        helper.assertTrue(fx.repo.getTrade(id).orElseThrow().status() == TradeStatus.LOCKED,
+                "both confirms must lock");
+
+        fx.clock.advance(PlayerTrade.LOCK_DURATION_MILLIS + 1);
+        fx.recovery.tick();
+
+        helper.assertTrue(fx.repo.getTrade(id).isEmpty(), "locked trade must commit on tick");
+        helper.assertTrue(count(fx.b, "minecraft:diamond") == 3, "B should receive diamonds");
+        helper.assertTrue(count(fx.a, "minecraft:emerald") == 2, "A should receive emeralds");
+        helper.assertTrue(count(fx.a, "minecraft:diamond") == 0, "A must not keep diamonds");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public static void disconnectCancelsAndReturnsItems(GameTestHelper helper) {
+        Fixture fx = Fixture.create(helper.getLevel());
+        fx.a.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 4));
+        TradeId id = fx.open();
+        fx.service.offerItem(fx.idA, id, 1, 0, 4);
+        helper.assertTrue(count(fx.a, "minecraft:diamond") == 0, "offered items leave inventory");
+
+        fx.resolver.online.remove(fx.idA);
+        fx.service.onDisconnect(fx.idA);
+        fx.service.claim(fx.idA);
+
+        helper.assertTrue(fx.repo.getTrade(id).isEmpty(), "disconnect must cancel open trade");
+        helper.assertTrue(count(fx.a, "minecraft:diamond") == 4, "escrow must return to original owner");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public static void bothDisconnectDuringLockDoesNotDuplicate(GameTestHelper helper) {
+        Fixture fx = Fixture.create(helper.getLevel());
+        fx.a.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 1));
+        fx.b.getInventory().setItem(0, new ItemStack(Items.EMERALD, 1));
+        TradeId id = fx.open();
+        long rev = fx.service.offerItem(fx.idA, id, 1, 0, 1).revision();
+        rev = fx.service.offerItem(fx.idB, id, rev, 0, 1).revision();
+        fx.service.confirm(fx.idA, id, rev);
+        fx.service.confirm(fx.idB, id, rev);
+
+        fx.resolver.online.remove(fx.idA);
+        fx.resolver.online.remove(fx.idB);
+        fx.service.onDisconnect(fx.idA);
+        fx.service.onDisconnect(fx.idB);
+        fx.resolver.online.add(fx.idA);
+        fx.resolver.online.add(fx.idB);
+        fx.service.claim(fx.idA);
+        fx.service.claim(fx.idB);
+
+        helper.assertTrue(fx.repo.getTrade(id).isEmpty(), "both disconnect must cancel lock");
+        helper.assertTrue(count(fx.a, "minecraft:diamond") == 1, "A diamond returned once");
+        helper.assertTrue(count(fx.b, "minecraft:emerald") == 1, "B emerald returned once");
+        helper.assertTrue(count(fx.a, "minecraft:emerald") == 0, "A must not receive B offer");
+        helper.assertTrue(count(fx.b, "minecraft:diamond") == 0, "B must not receive A offer");
+        helper.succeed();
+    }
+
+    private static int count(FakePlayer player, String itemId) {
+        int total = 0;
+        for (ItemStack stack : player.getInventory().items) {
+            if (!stack.isEmpty()
+                    && BuiltInRegistries.ITEM.getKey(stack.getItem()).toString().equals(itemId)) {
+                total += stack.getCount();
+            }
+        }
+        return total;
+    }
+
+    private static final class Fixture {
+        final FakePlayer a;
+        final FakePlayer b;
+        final UUID idA;
+        final UUID idB;
+        final MutableClock clock;
+        final GameResolver resolver;
+        final TradeGameTestSupport.Repo repo;
+        final TradeServiceImpl service;
+        final TradeRecoveryService recovery;
+
+        private Fixture(FakePlayer a, FakePlayer b, MutableClock clock, GameResolver resolver,
+                        TradeGameTestSupport.Repo repo, TradeServiceImpl service,
+                        TradeRecoveryService recovery) {
+            this.a = a;
+            this.b = b;
+            this.idA = a.getUUID();
+            this.idB = b.getUUID();
+            this.clock = clock;
+            this.resolver = resolver;
+            this.repo = repo;
+            this.service = service;
+            this.recovery = recovery;
+        }
+
+        static Fixture create(ServerLevel level) {
+            FakePlayer a = FakePlayerFactory.get(level, new GameProfile(
+                    UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1"), "tradeA"));
+            FakePlayer b = FakePlayerFactory.get(level, new GameProfile(
+                    UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2"), "tradeB"));
+            a.getInventory().clearContent();
+            b.getInventory().clearContent();
+            MutableClock clock = new MutableClock(1_000_000L);
+            GameResolver resolver = new GameResolver(level, a, b);
+            TradeGameTestSupport.Repo repo = new TradeGameTestSupport.Repo();
+            TradeServiceImpl service = new TradeServiceImpl(
+                    repo, resolver,
+                    TradeGameTestSupport.itemPort(),
+                    TradeGameTestSupport.pkmPort(),
+                    TradeGameTestSupport.pokemonPort(),
+                    new NoFeePolicy(), ThreadChecker.always(), clock,
+                    TradeCapabilityService.basic(resolver, repo));
+            TradeRecoveryService recovery = new TradeRecoveryService(
+                    service, repo, clock, ThreadChecker.always());
+            return new Fixture(a, b, clock, resolver, repo, service, recovery);
+        }
+
+        TradeId open() {
+            TradeId id = service.invite(idA, idB).tradeId();
+            service.accept(idB, id, 0);
+            return id;
+        }
+    }
+
+    static final class MutableClock extends Clock {
+        private long millis;
+
+        MutableClock(long millis) {
+            this.millis = millis;
+        }
+
+        void advance(long delta) {
+            millis += delta;
+        }
+
+        @Override
+        public java.time.ZoneId getZone() {
+            return java.time.ZoneOffset.UTC;
+        }
+
+        @Override
+        public Clock withZone(java.time.ZoneId zone) {
+            return this;
+        }
+
+        @Override
+        public long millis() {
+            return millis;
+        }
+
+        @Override
+        public java.time.Instant instant() {
+            return java.time.Instant.ofEpochMilli(millis);
+        }
+    }
+
+    static final class GameResolver implements PlayerStorageResolver {
+        final java.util.Set<UUID> online = new java.util.HashSet<>();
+        private final Map<UUID, FakePlayer> players = new HashMap<>();
+        private final ServerLevel level;
+
+        GameResolver(ServerLevel level, FakePlayer a, FakePlayer b) {
+            this.level = level;
+            players.put(a.getUUID(), a);
+            players.put(b.getUUID(), b);
+            online.add(a.getUUID());
+            online.add(b.getUUID());
+        }
+
+        @Override
+        public boolean isOnline(UUID playerId) {
+            return online.contains(playerId);
+        }
+
+        @Override
+        public String displayName(UUID playerId) {
+            FakePlayer player = players.get(playerId);
+            return player == null ? playerId.toString() : player.getGameProfile().getName();
+        }
+
+        @Override
+        public Collection<UUID> onlinePlayers() {
+            return List.copyOf(online);
+        }
+
+        @Override
+        public PlayerInventoryStore inventory(UUID playerId) {
+            return MinecraftPlayerInventoryStore.of(
+                    players.get(playerId).getInventory(), level.registryAccess());
+        }
+
+        @Override
+        public WalletPort wallet() {
+            return playerId -> java.util.Optional.empty();
+        }
+
+        @Override
+        public PokemonStoragePort pokemonStorage(UUID playerId) {
+            return TradeGameTestSupport.emptyPokemon();
+        }
+    }
+}

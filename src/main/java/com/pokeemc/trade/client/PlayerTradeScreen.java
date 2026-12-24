@@ -224,7 +224,9 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
     private void renderWorkspace(GuiGraphics g, int mx, int my) {
         var snapOpt = state.snapshot();
         if (snapOpt.isEmpty()) {
-            g.drawString(font, "（交易已结束）", leftPos + 16, topPos + 52, 0x808080);
+            g.drawString(font, "交易已结束", leftPos + 16, topPos + 40, 0xFFFFFF);
+            g.drawString(font, "若物品或宝可梦未到账，请执行 /poketrade trade claim", leftPos + 16, topPos + 56, 0xE0E0E0);
+            g.drawString(font, "也可重新打开本界面查看在线玩家目录", leftPos + 16, topPos + 70, 0x808080);
             return;
         }
         TradeSnapshotPacket s = snapOpt.get();

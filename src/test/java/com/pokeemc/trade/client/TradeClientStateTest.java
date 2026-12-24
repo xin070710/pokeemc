@@ -92,6 +92,9 @@ class TradeClientStateTest {
         state.onClosed(TRADE);
         assertTrue(state.snapshot().isEmpty());
         assertFalse(state.hasActiveTrade());
+        assertTrue(state.hasCloseHint());
+        assertTrue(state.consumeCloseHint());
+        assertFalse(state.hasCloseHint());
     }
 
     @Test

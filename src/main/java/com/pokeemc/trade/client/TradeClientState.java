@@ -27,6 +27,7 @@ public class TradeClientState {
     private TradeSnapshotPacket snapshot;
     private UUID selfPlayerId;
     private TradeDirectoryPacket directory;
+    private boolean lastClosePendingInboxHint;
     private final Map<PageKey, TradeAssetPagePacket> assetPages = new LinkedHashMap<>();
 
     /** 处理新快照；旧 revision（或相等）不覆盖新值 */
@@ -43,7 +44,19 @@ public class TradeClientState {
         if (snapshot != null && snapshot.tradeId().equals(tradeId)) {
             snapshot = null;
             assetPages.clear();
+            lastClosePendingInboxHint = true;
         }
+    }
+
+    /** 界面读取后清除“请检查收件箱”提示，避免每帧重复刷屏。 */
+    public boolean consumeCloseHint() {
+        boolean hint = lastClosePendingInboxHint;
+        lastClosePendingInboxHint = false;
+        return hint;
+    }
+
+    public boolean hasCloseHint() {
+        return lastClosePendingInboxHint;
     }
 
     /** 处理目录响应；目录无版本号，直接替换 */

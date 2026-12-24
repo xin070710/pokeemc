@@ -183,8 +183,19 @@ public class PokeEMC {
     /** 玩家登录：延后一 tick 尝试交付收件箱（交易恢复） */
     private void onPlayerLoggedIn(final PlayerEvent.PlayerLoggedInEvent event) {
         var player = event.getEntity();
-        player.getServer().execute(() ->
-                TradeRuntime.deliverOnLogin(player.getUUID()));
+        player.getServer().execute(() -> {
+            TradeRuntime.deliverOnLogin(player.getUUID());
+            var service = TradeRuntime.service();
+            if (service != null
+                    && player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
+                    && service.pendingInboxCount(player.getUUID()) > 0) {
+                serverPlayer.displayClientMessage(
+                        net.minecraft.network.chat.Component.translatable(
+                                "poketrade.trade.login.inbox_hint",
+                                service.pendingInboxCount(player.getUUID())),
+                        false);
+            }
+        });
     }
 
     /**

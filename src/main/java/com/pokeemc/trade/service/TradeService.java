@@ -52,6 +52,9 @@ public interface TradeService {
     /** 领取收件箱：按冻结偏好交付本人待领取条目，并推进交易到终态 */
     TradeResult claim(UUID playerId);
 
+    /** 尚未成功交付的收件箱条目数（PENDING / FAILED） */
+    int pendingInboxCount(UUID playerId);
+
     /** 玩家当前交易快照（无交易返回 empty） */
     Optional<TradeSnapshot> snapshot(UUID playerId);
 

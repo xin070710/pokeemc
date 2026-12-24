@@ -34,7 +34,8 @@ public class ModNetwork {
     // [CHANGED] 会话 #21-H 修订：Response 追加 sellPrices 字段（全量出售价表）为 wire 破坏性变更，5 → 6
     // [CHANGED] 会话 #29：新增 StorageChangedPacket（S2C 空载荷） → 7
     // [CHANGED] round 1：新增 TradeClosedPacket（S2C）→ 8
-    public static final String PROTOCOL_VERSION = "8";
+    // [CHANGED] round 2：TradeClosedPacket 追加 reason 字段 → 9
+    public static final String PROTOCOL_VERSION = "9";
 
     @SubscribeEvent
     public static void register(final RegisterPayloadHandlersEvent event) {
