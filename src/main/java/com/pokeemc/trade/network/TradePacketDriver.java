@@ -84,6 +84,14 @@ public final class TradePacketDriver {
                 () -> service.cancel(actor, new TradeId(packet.tradeId()), packet.expectedRevision()));
     }
 
+    /** 用同一个 requestId 重放取消包，断言去重不会二次归还。 */
+    public TradeResult replayCancel(UUID actor, UUID requestId, UUID tradeId, long revision) {
+        CancelTradePacket packet = roundTrip(CancelTradePacket.STREAM_CODEC,
+                new CancelTradePacket(requestId, tradeId, revision));
+        return mutate(actor, packet.requestId(), TradeError.NONE,
+                () -> service.cancel(actor, new TradeId(packet.tradeId()), packet.expectedRevision()));
+    }
+
     /** 用同一个 requestId 重放报价包，断言去重不会二次托管。 */
     public TradeResult replayOfferItem(UUID actor, UUID requestId, UUID tradeId, long revision, int slot, int count) {
         OfferItemPacket packet = roundTrip(OfferItemPacket.STREAM_CODEC,

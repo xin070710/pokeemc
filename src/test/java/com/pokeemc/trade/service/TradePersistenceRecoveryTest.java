@@ -132,6 +132,46 @@ class TradePersistenceRecoveryTest {
     }
 
     @Test
+    void openEscrowSurvivesRestartWithoutReturningEarly() {
+        resolver.inventory(A).set(0, snapshot("minecraft:diamond", 4));
+        TradeId id = service.invite(A, B).tradeId();
+        service.accept(B, id, 0);
+        service.offerItem(A, id, 1, 0, 4);
+
+        Restarted r = restart(NOW);
+        r.recovery().recoverAll();
+
+        assertEquals(TradeStatus.OPEN, r.repo().getTrade(id).orElseThrow().status());
+        assertTrue(!resolver.inventory(A).hasItem("minecraft:diamond", 1));
+        assertNoDuplicateAssets(r.repo());
+    }
+
+    @Test
+    void pendingInboxSurvivesRestartAndClaimsOnce() {
+        resolver.inventory(A).set(0, snapshot("minecraft:diamond", 3));
+        TradeId id = service.invite(A, B).tradeId();
+        service.accept(B, id, 0);
+        service.offerItem(A, id, 1, 0, 3);
+        for (int slot = 0; slot < resolver.inventory(A).size(); slot++) {
+            resolver.inventory(A).set(slot, snapshot("minecraft:stone", 64));
+        }
+        service.cancel(A, id, 2);
+        assertTrue(service.pendingInboxCount(A) > 0);
+
+        Restarted r = restart(NOW);
+        r.recovery().recoverAll();
+        assertTrue(r.recovery().service().pendingInboxCount(A) > 0);
+        for (int slot = 0; slot < resolver.inventory(A).size(); slot++) {
+            resolver.inventory(A).set(slot, ItemSnapshot.empty());
+        }
+        r.recovery().service().claim(A);
+        r.recovery().service().claim(A);
+        assertEquals(0, r.recovery().service().pendingInboxCount(A));
+        assertTrue(resolver.inventory(A).hasItem("minecraft:diamond", 3));
+        assertTrue(!resolver.inventory(A).hasItem("minecraft:diamond", 4));
+    }
+
+    @Test
     void lockedExpiredOfflineUnlocksAfterRestart() {
         TradeId id = lockedTradeWithItems();
         clock.advance(PlayerTrade.LOCK_DURATION_MILLIS + 1);

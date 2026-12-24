@@ -114,6 +114,25 @@ public class TradeGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public static void bothPlayersCancelReturnsItemsOnce(GameTestHelper helper) {
+        Fixture fx = Fixture.create(helper.getLevel());
+        fx.a.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 2));
+        fx.b.getInventory().setItem(0, new ItemStack(Items.EMERALD, 1));
+        TradeId id = fx.open();
+        long rev = fx.service.offerItem(fx.idA, id, 1, 0, 2).revision();
+        rev = fx.service.offerItem(fx.idB, id, rev, 0, 1).revision();
+
+        helper.assertTrue(fx.service.cancel(fx.idA, id, rev).success(), "first cancel must succeed");
+        helper.assertTrue(!fx.service.cancel(fx.idB, id, rev).success(), "second cancel must fail");
+        helper.assertTrue(fx.repo.getTrade(id).isEmpty(), "cancelled trade must be removed");
+        helper.assertTrue(count(fx.a, "minecraft:diamond") == 2, "A diamond returned once");
+        helper.assertTrue(count(fx.b, "minecraft:emerald") == 1, "B emerald returned once");
+        helper.assertTrue(count(fx.a, "minecraft:emerald") == 0, "A must not receive B offer");
+        helper.assertTrue(count(fx.b, "minecraft:diamond") == 0, "B must not receive A offer");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
     public static void feeCommitChargesPercent(GameTestHelper helper) {
         Fixture fx = Fixture.createWithFee(helper.getLevel(), 5);
         fx.resolver.credit(fx.idA, 100);

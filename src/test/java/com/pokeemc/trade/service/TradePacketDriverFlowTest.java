@@ -211,6 +211,28 @@ class TradePacketDriverFlowTest {
     }
 
     @Test
+    void bothSidesCancelAndDuplicateCancelReturnItemsOnce() {
+        resolver.inventory(A).set(0, snapshot("minecraft:diamond", 2));
+        resolver.inventory(B).set(0, snapshot("minecraft:emerald", 1));
+        var created = driver.create(A, B);
+        UUID tradeId = created.tradeId().value();
+        driver.accept(B, tradeId, 0);
+        long rev = driver.offerItem(A, tradeId, 1, 0, 2).revision();
+        rev = driver.offerItem(B, tradeId, rev, 0, 1).revision();
+
+        UUID cancelId = UUID.randomUUID();
+        assertTrue(driver.replayCancel(A, cancelId, tradeId, rev).success());
+        assertTrue(driver.replayCancel(A, cancelId, tradeId, rev).success());
+        assertEquals(TradeError.TRADE_NOT_FOUND, driver.cancel(B, tradeId, rev).error());
+        assertFalse(clientA.hasActiveTrade());
+        assertFalse(clientB.hasActiveTrade());
+        assertTrue(resolver.inventory(A).hasItem("minecraft:diamond", 2));
+        assertTrue(resolver.inventory(B).hasItem("minecraft:emerald", 1));
+        assertTrue(!resolver.inventory(A).hasItem("minecraft:emerald", 1));
+        assertTrue(!resolver.inventory(B).hasItem("minecraft:diamond", 1));
+    }
+
+    @Test
     void disconnectCancelsAndClosesBothClients() {
         resolver.inventory(A).set(0, snapshot("minecraft:diamond", 3));
         var created = driver.create(A, B);
