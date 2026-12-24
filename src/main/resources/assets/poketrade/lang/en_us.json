@@ -290,6 +290,7 @@
   "command.poketrade.emc.sell_cap": "Daily Pokemon EMC cap reached: %s",
   "command.poketrade.emc.sell_wallet": "Wallet credit failed; Pokemon was returned",
   "command.poketrade.emc.sell_ok": "Sold %s for %s EMC, remaining daily cap %s",
+  "command.poketrade.emc.sell_pc_empty": "PC box %s slot %s is empty or missing",
   "command.poketrade.trade.claim.partial": "Claim attempted, %s entries still pending. Clear inventory and run /poketrade trade claim",
   "command.poketrade.trade.inbox": "Pending trade inbox entries: %s",
   "command.poketrade.trade.admin.recover": "Tried to recover trades/inbox for %s, still pending: %s",

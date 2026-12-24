@@ -224,6 +224,64 @@ public class TradeGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public static void packetDriverCommitsItemTradeOnRealInventories(GameTestHelper helper) {
+        Fixture fx = Fixture.create(helper.getLevel());
+        fx.a.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 2));
+        fx.b.getInventory().setItem(0, new ItemStack(Items.EMERALD, 1));
+        var clientA = new com.pokeemc.trade.client.TradeClientState();
+        var clientB = new com.pokeemc.trade.client.TradeClientState();
+        var driver = new com.pokeemc.trade.network.TradePacketDriver(
+                fx.service, fx.idA, fx.idB, clientA, clientB);
+
+        var created = driver.create(fx.idA, fx.idB);
+        helper.assertTrue(created.success(), "packet create");
+        UUID tradeId = created.tradeId().value();
+        helper.assertTrue(driver.accept(fx.idB, tradeId, 0).success(), "packet accept");
+        long rev = driver.offerItem(fx.idA, tradeId, 1, 0, 2).revision();
+        rev = driver.offerItem(fx.idB, tradeId, rev, 0, 1).revision();
+        helper.assertTrue(driver.confirm(fx.idA, tradeId, rev).success(), "A confirm");
+        helper.assertTrue(driver.confirm(fx.idB, tradeId, rev).success(), "B confirm");
+        helper.assertTrue(clientA.snapshot().orElseThrow().status() == TradeStatus.LOCKED, "A sees lock");
+        helper.assertTrue(clientB.snapshot().orElseThrow().status() == TradeStatus.LOCKED, "B sees lock");
+        fx.clock.advance(PlayerTrade.LOCK_DURATION_MILLIS + 1);
+        fx.recovery.tick();
+        driver.syncClients();
+        helper.assertTrue(!clientA.hasActiveTrade() && !clientB.hasActiveTrade(), "both clients closed");
+        helper.assertTrue(count(fx.b, "minecraft:diamond") == 2, "B got diamonds");
+        helper.assertTrue(count(fx.a, "minecraft:emerald") == 1, "A got emerald");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 400)
+    public static void feeSoakCommitsAndCancelsWithoutDrift(GameTestHelper helper) {
+        Fixture fx = Fixture.createWithFee(helper.getLevel(), 5);
+        fx.resolver.credit(fx.idA, 1_000);
+        fx.resolver.credit(fx.idB, 1_000);
+        for (int i = 0; i < 8; i++) {
+            TradeId id = fx.open();
+            long rev = fx.service.offerPkm(fx.idA, id, 1, 20).revision();
+            rev = fx.service.offerPkm(fx.idB, id, rev, 20).revision();
+            fx.service.confirm(fx.idA, id, rev);
+            fx.service.confirm(fx.idB, id, rev);
+            fx.clock.advance(PlayerTrade.LOCK_DURATION_MILLIS + 1);
+            fx.recovery.tick();
+            helper.assertTrue(fx.repo.getTrade(id).isEmpty(), "fee soak commit " + i);
+        }
+        helper.assertTrue(fx.resolver.balance(fx.idA) == 992, "A paid 8 fees of 1");
+        helper.assertTrue(fx.resolver.balance(fx.idB) == 992, "B paid 8 fees of 1");
+
+        TradeId cancelId = fx.open();
+        long cancelRev = fx.service.offerPkm(fx.idA, cancelId, 1, 20).revision();
+        fx.service.offerPkm(fx.idB, cancelId, cancelRev, 20);
+        fx.service.cancel(fx.idA, cancelId, fx.service.snapshot(fx.idA).orElseThrow().revision());
+        fx.service.claim(fx.idA);
+        fx.service.claim(fx.idB);
+        helper.assertTrue(fx.resolver.balance(fx.idA) == 992, "cancel must not charge fee");
+        helper.assertTrue(fx.resolver.balance(fx.idB) == 992, "cancel must restore PKM");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
     public static void fullInventoryLeavesVisibleInbox(GameTestHelper helper) {
         Fixture fx = Fixture.create(helper.getLevel());
         fx.a.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 1));

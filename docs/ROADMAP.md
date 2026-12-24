@@ -34,12 +34,19 @@
 - 双端状态流、锁定后取消、手续费重启恢复、100% 手续费与余额不足 GameTest
 - `/poketrade emc sellparty`：传说保护、保留最后一只、每日上限
 
-## 第 5 轮优先
+## 第 5 轮（已完成）
 
-1. 两名真人客户端走交易 UI。本环境只有自动化等价测试。
-2. 专用服务器打开非零 `feePercent` 做一次人工成交/取消。
-3. 宝可梦出售后的 PC 同步与客户端提示还可以再打磨。
-4. 学习模式与凝聚器上限的生存曲线还可以再收紧。
+- 再次复核版本，结论未变
+- 同进程双端包驱动覆盖邀请到成交、乱序确认、重复包和掉线关闭
+- GameTest 用真实背包跑包驱动成交，并用 8 笔手续费成交加取消做余额浸泡
+- `/poketrade emc sellpc` 延续传说保护与每日上限
+- 人工实机项单独记在 `docs/TRADE_MANUAL_CHECKLIST.md`，不再把同一句建议空转到下一轮
+
+## 第 6 轮优先
+
+1. 学习模式与凝聚器上限的生存曲线还可以再收紧。
+2. 交易界面按钮与真实客户端渲染仍只能在有图形客户端时核对，清单见人工检查表。
+3. sellpc / sellparty 的实机 Pixelmon 存储同步需要进游戏看一次。
 
 ## 明确不做（直到前置出现）
 
@@ -52,4 +59,5 @@
 - 玩家交易依赖服务端主线程与 SavedData；跨服交易不在范围内。
 - 编译需要本地 `libs/pixelmon.jar` 或仓库旁的 `../pixelmon.jar`。
 - GameTest 需要同一份 Pixelmon jar，且 `runGameTestServer` 不能开 configuration cache。
-- 宝可梦 EMC 只能通过 `/poketrade emc sellparty` 兑换，且受传说保护与每日上限约束。
+- 宝可梦 EMC 只能通过 `/poketrade emc sellparty` 或 `/poketrade emc sellpc` 兑换，且受传说保护与每日上限约束。
+- 真人双客户端界面和专用服务器手续费浸泡仍需按 `docs/TRADE_MANUAL_CHECKLIST.md` 人工核对。

@@ -33,7 +33,15 @@ public final class EmcLookupCommand {
                                         .then(Commands.argument("slot",
                                                         com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 6))
                                                 .executes(ctx -> sellParty(ctx.getSource(),
-                                                        com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "slot")))))));
+                                                        com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "slot")))))
+                                .then(Commands.literal("sellpc")
+                                        .then(Commands.argument("box",
+                                                        com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 40))
+                                                .then(Commands.argument("slot",
+                                                                com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 30))
+                                                        .executes(ctx -> sellPc(ctx.getSource(),
+                                                                com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "box"),
+                                                                com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "slot"))))))));
     }
 
     private static int lookupHeld(CommandSourceStack source) {
@@ -140,12 +148,6 @@ public final class EmcLookupCommand {
             source.sendFailure(Component.translatable("command.poketrade.emc.sell_empty", slot1Based));
             return 0;
         }
-        if (pokemon.isUntradeable()
-                || PokemonEmcPolicy.protectedSpecies(pokemon.isLegendary(), pokemon.isMythical(), pokemon.isUltraBeast())) {
-            source.sendFailure(Component.translatable("command.poketrade.emc.sell_protected",
-                    pokemon.getSpecies().getName()));
-            return 0;
-        }
         int usable = 0;
         for (int i = 0; i < 6; i++) {
             var other = party.get(new com.pixelmonmod.pixelmon.api.storage.StoragePosition(-1, i));
@@ -155,6 +157,55 @@ public final class EmcLookupCommand {
         }
         if (usable <= 1) {
             source.sendFailure(Component.translatable("command.poketrade.emc.sell_last"));
+            return 0;
+        }
+        var position = new com.pixelmonmod.pixelmon.api.storage.StoragePosition(-1, slot);
+        return sellStored(source, player, pokemon,
+                () -> party.set(position, null),
+                () -> party.set(position, pokemon));
+    }
+
+    private static int sellPc(CommandSourceStack source, int box1Based, int slot1Based) {
+        ServerPlayer player;
+        try {
+            player = source.getPlayerOrException();
+        } catch (Exception e) {
+            source.sendFailure(Component.translatable("command.poketrade.emc.player_only"));
+            return 0;
+        }
+        if (!net.neoforged.fml.ModList.get().isLoaded("pixelmon")) {
+            source.sendFailure(Component.translatable("command.poketrade.emc.party_unavailable"));
+            return 0;
+        }
+        var pc = com.pixelmonmod.pixelmon.api.storage.StorageProxy.getPCForPlayerNow(player);
+        int box = box1Based - 1;
+        int slot = slot1Based - 1;
+        if (box < 0 || box >= pc.getBoxCount()) {
+            source.sendFailure(Component.translatable("command.poketrade.emc.sell_pc_empty", box1Based, slot1Based));
+            return 0;
+        }
+        var pcBox = pc.getBox(box);
+        if (slot < 0 || slot >= pcBox.maxSize()) {
+            source.sendFailure(Component.translatable("command.poketrade.emc.sell_pc_empty", box1Based, slot1Based));
+            return 0;
+        }
+        var pokemon = pc.get(box, slot);
+        if (pokemon == null) {
+            source.sendFailure(Component.translatable("command.poketrade.emc.sell_pc_empty", box1Based, slot1Based));
+            return 0;
+        }
+        return sellStored(source, player, pokemon,
+                () -> pc.set(box, slot, null),
+                () -> pc.set(box, slot, pokemon));
+    }
+
+    private static int sellStored(CommandSourceStack source, ServerPlayer player,
+                                  com.pixelmonmod.pixelmon.api.pokemon.Pokemon pokemon,
+                                  Runnable remove, Runnable restore) {
+        if (pokemon.isUntradeable()
+                || PokemonEmcPolicy.protectedSpecies(pokemon.isLegendary(), pokemon.isMythical(), pokemon.isUltraBeast())) {
+            source.sendFailure(Component.translatable("command.poketrade.emc.sell_protected",
+                    pokemon.getSpecies().getName()));
             return 0;
         }
         long value = PokemonEmc.valueOf(pokemon.getPokemonLevel(), pokemon.isShiny());
@@ -171,9 +222,9 @@ public final class EmcLookupCommand {
             return 0;
         }
         String name = pokemon.getSpecies().getName();
-        party.set(new com.pixelmonmod.pixelmon.api.storage.StoragePosition(-1, slot), null);
+        remove.run();
         if (!com.pokeemc.economy.PixelmonWallet.add(player, value)) {
-            party.set(new com.pixelmonmod.pixelmon.api.storage.StoragePosition(-1, slot), pokemon);
+            restore.run();
             source.sendFailure(Component.translatable("command.poketrade.emc.sell_wallet"));
             return 0;
         }
