@@ -31,6 +31,7 @@ public class TradeClientState {
     private UUID selfPlayerId;
     private TradeDirectoryPacket directory;
     private boolean lastClosePendingInboxHint;
+    private byte lastCloseReason = com.pokeemc.trade.network.TradeClosedPacket.REASON_ENDED;
     private List<InboxLine> inboxLines = List.of();
     private final Map<PageKey, TradeAssetPagePacket> assetPages = new LinkedHashMap<>();
 
@@ -49,11 +50,20 @@ public class TradeClientState {
 
     /** 交易结束：仅当关闭的是当前快照对应交易时清空，避免误清下一笔交易 */
     public void onClosed(UUID tradeId) {
+        onClosed(tradeId, com.pokeemc.trade.network.TradeClosedPacket.REASON_ENDED);
+    }
+
+    public void onClosed(UUID tradeId, byte reason) {
         if (snapshot != null && snapshot.tradeId().equals(tradeId)) {
             snapshot = null;
             assetPages.clear();
             lastClosePendingInboxHint = true;
+            lastCloseReason = reason;
         }
+    }
+
+    public byte lastCloseReason() {
+        return lastCloseReason;
     }
 
     /** 界面读取后清除“请检查收件箱”提示，避免每帧重复刷屏。 */
@@ -123,6 +133,7 @@ public class TradeClientState {
         assetPages.clear();
         inboxLines = List.of();
         lastClosePendingInboxHint = false;
+        lastCloseReason = com.pokeemc.trade.network.TradeClosedPacket.REASON_ENDED;
     }
 
     /** 资产页缓存键：类别 + 页码 */

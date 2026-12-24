@@ -301,6 +301,8 @@
   "command.poketrade.trade.inbox": "Pending trade inbox entries: %s",
   "command.poketrade.trade.admin.recover": "Tried to recover trades/inbox for %s, still pending: %s",
   "poketrade.trade.closed.hint": "Trade ended. If items did not arrive, use /poketrade trade claim",
+  "poketrade.trade.closed.completed": "Trade completed. If items did not arrive, use /poketrade trade claim",
+  "poketrade.trade.closed.cancelled": "Trade cancelled. Escrow returns to the original owner; if items did not arrive, use /poketrade trade claim",
   "poketrade.trade.login.inbox_hint": "You have %s pending trade inbox entries. Use /poketrade trade claim",
   "poketrade.trade.error.none": "Success",
   "poketrade.trade.error.target_offline": "Target player is offline or does not exist",

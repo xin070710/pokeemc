@@ -36,11 +36,12 @@ public final class TradePacketClientHandler {
 
     public static void onClosed(TradeClosedPacket packet, IPayloadContext context) {
         context.enqueueWork(() -> {
-            TradeClientState.INSTANCE.onClosed(packet.tradeId());
+            TradeClientState.INSTANCE.onClosed(packet.tradeId(), packet.reason());
             var minecraft = net.minecraft.client.Minecraft.getInstance();
             if (minecraft.player != null) {
                 minecraft.player.displayClientMessage(
-                        net.minecraft.network.chat.Component.translatable("poketrade.trade.closed.hint"),
+                        net.minecraft.network.chat.Component.translatable(
+                                TradeScreenModel.closeHintKey(packet.reason())),
                         false);
             }
         });

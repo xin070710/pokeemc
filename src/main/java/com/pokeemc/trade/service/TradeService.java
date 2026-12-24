@@ -61,6 +61,9 @@ public interface TradeService {
     /** 玩家当前交易快照（无交易返回 empty） */
     Optional<TradeSnapshot> snapshot(UUID playerId);
 
+    /** 已结束交易的关闭原因：有成交回执为完成，否则为取消。 */
+    byte closeReason(UUID tradeId);
+
     /**
      * 崩溃恢复（Task 7）：按持久化状态推进单个非终态交易
      * （COMMITTING 完成所有权切换、COMMITTED/DELIVERING 重试交付、

@@ -135,7 +135,7 @@ public final class TradePacketDriver {
             heldSnapshotB = null;
         }
         if (heldCloseB != null) {
-            clientB.onClosed(heldCloseB.tradeId());
+            clientB.onClosed(heldCloseB.tradeId(), heldCloseB.reason());
             heldCloseB = null;
         }
     }
@@ -159,12 +159,12 @@ public final class TradePacketDriver {
         }
         client.snapshot().ifPresent(current -> {
             TradeClosedPacket closed = roundTrip(TradeClosedPacket.STREAM_CODEC,
-                    new TradeClosedPacket(current.tradeId(), TradeClosedPacket.REASON_COMPLETED));
+                    new TradeClosedPacket(current.tradeId(), service.closeReason(current.tradeId())));
             if (hold) {
                 heldCloseB = closed;
                 return;
             }
-            client.onClosed(closed.tradeId());
+            client.onClosed(closed.tradeId(), closed.reason());
         });
     }
 

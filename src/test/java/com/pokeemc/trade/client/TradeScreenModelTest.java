@@ -37,6 +37,18 @@ class TradeScreenModelTest {
     }
 
     @Test
+    void closeTitleDistinguishesCancelAndComplete() {
+        assertEquals("交易已成交", TradeScreenModel.closeTitle(
+                com.pokeemc.trade.network.TradeClosedPacket.REASON_COMPLETED));
+        assertEquals("交易已取消", TradeScreenModel.closeTitle(
+                com.pokeemc.trade.network.TradeClosedPacket.REASON_CANCELLED));
+        assertEquals("poketrade.trade.closed.completed", TradeScreenModel.closeHintKey(
+                com.pokeemc.trade.network.TradeClosedPacket.REASON_COMPLETED));
+        assertEquals("poketrade.trade.closed.cancelled", TradeScreenModel.closeHintKey(
+                com.pokeemc.trade.network.TradeClosedPacket.REASON_CANCELLED));
+    }
+
+    @Test
     void feeLineShowsFrozenQuote() {
         var quote = new com.pokeemc.trade.model.TradeFeeQuote(
                 UUID.fromString("cccccccc-cccc-cccc-cccc-cccccccccccc"),

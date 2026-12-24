@@ -38,6 +38,26 @@ public final class TradeScreenModel {
         return "手续费 左 " + quote.leftPkmFee() + " / 右 " + quote.rightPkmFee() + " PKM";
     }
 
+    public static String closeTitle(byte reason) {
+        if (reason == com.pokeemc.trade.network.TradeClosedPacket.REASON_COMPLETED) {
+            return "交易已成交";
+        }
+        if (reason == com.pokeemc.trade.network.TradeClosedPacket.REASON_CANCELLED) {
+            return "交易已取消";
+        }
+        return "交易已结束";
+    }
+
+    public static String closeHintKey(byte reason) {
+        if (reason == com.pokeemc.trade.network.TradeClosedPacket.REASON_COMPLETED) {
+            return "poketrade.trade.closed.completed";
+        }
+        if (reason == com.pokeemc.trade.network.TradeClosedPacket.REASON_CANCELLED) {
+            return "poketrade.trade.closed.cancelled";
+        }
+        return "poketrade.trade.closed.hint";
+    }
+
     public static long lockSecondsLeft(TradeSnapshotPacket snapshot, long nowEpochMillis) {
         if (snapshot == null || snapshot.status() != TradeStatus.LOCKED) {
             return 0L;

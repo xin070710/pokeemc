@@ -99,6 +99,8 @@ class TradePacketDriverFlowTest {
         driver.syncClients();
         assertFalse(clientA.hasActiveTrade());
         assertFalse(clientB.hasActiveTrade());
+        assertEquals(com.pokeemc.trade.network.TradeClosedPacket.REASON_COMPLETED, clientA.lastCloseReason());
+        assertEquals(com.pokeemc.trade.network.TradeClosedPacket.REASON_COMPLETED, clientB.lastCloseReason());
         assertTrue(resolver.inventory(B).hasItem("minecraft:diamond", 2));
         assertTrue(resolver.inventory(A).hasItem("minecraft:emerald", 1));
     }
@@ -292,6 +294,8 @@ class TradePacketDriverFlowTest {
 
         assertFalse(clientA.hasActiveTrade());
         assertFalse(clientB.hasActiveTrade());
+        assertEquals(com.pokeemc.trade.network.TradeClosedPacket.REASON_CANCELLED, clientA.lastCloseReason());
+        assertEquals(com.pokeemc.trade.network.TradeClosedPacket.REASON_CANCELLED, clientB.lastCloseReason());
         assertEquals(TradeError.TRADE_NOT_FOUND, driver.accept(B, tradeId, 0).error());
     }
 

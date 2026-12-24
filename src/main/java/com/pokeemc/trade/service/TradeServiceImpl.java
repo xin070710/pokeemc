@@ -646,6 +646,15 @@ public final class TradeServiceImpl implements TradeService {
     }
 
     @Override
+    public byte closeReason(UUID tradeId) {
+        threadChecker.check();
+        if (tradeId != null && repo.getReceipt(tradeId).isPresent()) {
+            return com.pokeemc.trade.network.TradeClosedPacket.REASON_COMPLETED;
+        }
+        return com.pokeemc.trade.network.TradeClosedPacket.REASON_CANCELLED;
+    }
+
+    @Override
     public Optional<TradeSnapshot> snapshot(UUID playerId) {
         Optional<PlayerTrade> opt = repo.findTradeOf(playerId);
         return opt.map(trade -> {

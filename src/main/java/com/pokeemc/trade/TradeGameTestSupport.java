@@ -191,7 +191,14 @@ final class TradeGameTestSupport {
             prefs.put(playerId, preference);
         }
 
+        private final Map<UUID, TradeReceipt> receipts = new HashMap<>();
+
         @Override public void addReceipt(TradeReceipt receipt) {
+            receipts.put(receipt.tradeId(), receipt);
+        }
+
+        @Override public java.util.Optional<TradeReceipt> getReceipt(UUID tradeId) {
+            return java.util.Optional.ofNullable(receipts.get(tradeId));
         }
 
         @Override public List<PlayerTrade> activeTrades() {

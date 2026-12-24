@@ -301,6 +301,8 @@
   "command.poketrade.trade.inbox": "收件箱未领取条目：%s",
   "command.poketrade.trade.admin.recover": "已尝试恢复 %s 的交易/收件箱，仍未送达：%s",
   "poketrade.trade.closed.hint": "交易已结束。若物品未到账，请使用 /poketrade trade claim",
+  "poketrade.trade.closed.completed": "交易已成交。若物品未到账，请使用 /poketrade trade claim",
+  "poketrade.trade.closed.cancelled": "交易已取消。托管物品会回到原主；若未到账，请使用 /poketrade trade claim",
   "poketrade.trade.login.inbox_hint": "你有 %s 条交易收件箱未领取，请使用 /poketrade trade claim",
   "poketrade.trade.error.none": "操作成功",
   "poketrade.trade.error.target_offline": "目标玩家不存在或不在线",

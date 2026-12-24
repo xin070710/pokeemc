@@ -290,7 +290,8 @@ public final class TradeNetworkHandlers {
         }
         ServerPlayer player = server.getPlayerList().getPlayer(playerId);
         if (player != null) {
-            PacketDistributor.sendToPlayer(player, new TradeClosedPacket(closedTradeId));
+            PacketDistributor.sendToPlayer(player,
+                    new TradeClosedPacket(closedTradeId, service.closeReason(closedTradeId)));
         }
     }
 

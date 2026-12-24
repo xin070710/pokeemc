@@ -47,6 +47,9 @@ public interface TradeRepository extends OperationLedger {
 
     void addReceipt(TradeReceipt receipt);
 
+    /** 成交回执；取消的交易没有回执。 */
+    java.util.Optional<TradeReceipt> getReceipt(java.util.UUID tradeId);
+
     /** 全部活动（非终态）交易，供超时扫描与提交调度 */
     List<PlayerTrade> activeTrades();
 }
