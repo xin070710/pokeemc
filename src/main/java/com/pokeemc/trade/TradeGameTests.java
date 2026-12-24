@@ -282,6 +282,32 @@ public class TradeGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public static void bothDisconnectDuringLockReturnsRealInventoryItems(GameTestHelper helper) {
+        Fixture fx = Fixture.create(helper.getLevel());
+        fx.a.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 2));
+        fx.b.getInventory().setItem(0, new ItemStack(Items.EMERALD, 2));
+        TradeId id = fx.open();
+        long rev = fx.service.offerItem(fx.idA, id, 1, 0, 2).revision();
+        rev = fx.service.offerItem(fx.idB, id, rev, 0, 2).revision();
+        fx.service.confirm(fx.idA, id, rev);
+        fx.service.confirm(fx.idB, id, rev);
+        fx.resolver.online.remove(fx.idA);
+        fx.resolver.online.remove(fx.idB);
+        fx.service.onDisconnect(fx.idA);
+        fx.service.onDisconnect(fx.idB);
+        helper.assertTrue(fx.repo.getTrade(id).isEmpty(), "both disconnect must cancel");
+        fx.resolver.online.add(fx.idA);
+        fx.resolver.online.add(fx.idB);
+        fx.service.claim(fx.idA);
+        fx.service.claim(fx.idB);
+        helper.assertTrue(count(fx.a, "minecraft:diamond") == 2, "A diamonds returned once");
+        helper.assertTrue(count(fx.b, "minecraft:emerald") == 2, "B emeralds returned once");
+        helper.assertTrue(count(fx.a, "minecraft:emerald") == 0, "A must not receive B offer");
+        helper.assertTrue(count(fx.b, "minecraft:diamond") == 0, "B must not receive A offer");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
     public static void fullInventoryLeavesVisibleInbox(GameTestHelper helper) {
         Fixture fx = Fixture.create(helper.getLevel());
         fx.a.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 1));

@@ -31,5 +31,10 @@ class PokemonEmcTest {
         assertTrue(!PokemonEmcPolicy.protectedSpecies(false, false, false));
         assertTrue(PokemonEmcPolicy.withinDailyCap(1000, 500, 5000));
         assertTrue(!PokemonEmcPolicy.withinDailyCap(4800, 500, 5000));
+        assertTrue(PokemonEmcPolicy.protectedPokemon(false, false, false, true, false));
+        assertTrue(PokemonEmcPolicy.protectedPokemon(false, false, false, false, true));
+        assertTrue(PokemonEmcPolicy.withinPerSaleCap(3000, 3000));
+        assertTrue(!PokemonEmcPolicy.withinPerSaleCap(3001, 3000));
+        assertEquals(1L, PokemonEmcPolicy.saleDay(24_000L));
     }
 }

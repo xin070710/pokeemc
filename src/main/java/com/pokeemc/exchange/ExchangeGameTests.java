@@ -170,11 +170,27 @@ public class ExchangeGameTests {
         ServerPlayer p = player(helper);
         MemoryWallet wallet = new MemoryWallet();
         wallet.add(p, 10_000L);
+        com.pokeemc.exchange.history.SalesHistory.record(p.getUUID(), STICK);
         TradeResult r = new TradeMarketService(testPrices(), wallet).buyBatch(
                 p, List.of(new CartLine(STICK, 1)), "buy-test-" + System.nanoTime());
         check(helper, r == TradeResult.SUCCESS, "买入应成功，实际 " + r);
         check(helper, wallet.getBalance(p) == 10_000L - 2_000L, "买入后钱包应扣 2000");
         check(helper, hasInInventory(p, "minecraft:stick"), "背包应获得 stick");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public void learningModeRejectsUnsoldBuy(GameTestHelper helper) {
+        // 独立 UUID，避免共享 FakePlayer 被前面的买入测试写入出售历史
+        ServerPlayer p = FakePlayerFactory.get(helper.getLevel(), new com.mojang.authlib.GameProfile(
+                UUID.fromString("cccccccc-cccc-cccc-cccc-cccccccccccc"), "learnBuy"));
+        p.getInventory().clearContent();
+        MemoryWallet wallet = new MemoryWallet();
+        wallet.add(p, 10_000L);
+        TradeResult r = new TradeMarketService(testPrices(), wallet).buyBatch(
+                p, List.of(new CartLine(STICK, 1)), "learn-buy-" + System.nanoTime());
+        check(helper, r == TradeResult.UNKNOWN_ITEM, "学习模式未出售过的物品必须拒绝买入，实际 " + r);
+        check(helper, wallet.getBalance(p) == 10_000L, "拒绝买入后钱包不应扣款");
         helper.succeed();
     }
 
@@ -215,6 +231,7 @@ public class ExchangeGameTests {
         ServerPlayer p = player(helper);
         MemoryWallet wallet = new MemoryWallet();
         wallet.add(p, 5_000_000L);
+        com.pokeemc.exchange.history.SalesHistory.record(p.getUUID(), DIAMOND);
         TradeResult r = new TradeMarketService(testPrices(), wallet).buyBatch(
                 p, List.of(new CartLine(DIAMOND, 1)), "mb-buy-" + System.nanoTime());
         check(helper, r == TradeResult.SUCCESS, "覆盖价买入应成功，实际 " + r);
@@ -279,6 +296,7 @@ public class ExchangeGameTests {
         Map<TradeItemId, OfficialPriceParser.DoublePrice> official = new HashMap<>();
         Map<TradeItemId, PriceOverrides.OverridePrice> overrides = new HashMap<>();
         overrides.put(masterBall, new PriceOverrides.OverridePrice(5_000_000L, 5_000_000L));
+        com.pokeemc.exchange.history.SalesHistory.record(p.getUUID(), masterBall);
         TradeResult r = new TradeMarketService(new ExchangePriceService(official, overrides), wallet)
                 .buyBatch(p, List.of(new CartLine(masterBall, 1)), "mb-var-buy-" + System.nanoTime());
         check(helper, r == TradeResult.SUCCESS, "球种感知键买入应成功，实际 " + r);

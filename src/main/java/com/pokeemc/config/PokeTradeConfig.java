@@ -118,6 +118,8 @@ public final class PokeTradeConfig {
     public static final ModConfigSpec.LongValue CONDENSER_MAX_TARGET_VALUE;
     /** 每名玩家每天用宝可梦兑换 EMC 的上限。 */
     public static final ModConfigSpec.LongValue POKEMON_SELL_DAILY_CAP;
+    /** 单笔出售宝可梦可获得的 EMC 上限。 */
+    public static final ModConfigSpec.LongValue POKEMON_SELL_PER_SALE_CAP;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -198,14 +200,17 @@ public final class PokeTradeConfig {
 
         builder.push("condenser");
         CONDENSER_MAX_TARGET_VALUE = builder
-                .comment("凝聚器目标物品最高 EMC。默认 100000，挡住大师球等终局物品", "默认: 100000")
-                .defineInRange("maxTargetValue", 100_000L, 1L, Long.MAX_VALUE / 4);
+                .comment("凝聚器目标物品最高 EMC。默认 50000，挡住大师球等终局物品", "默认: 50000")
+                .defineInRange("maxTargetValue", 50_000L, 1L, Long.MAX_VALUE / 4);
         builder.pop();
 
         builder.push("pokemonEmc");
         POKEMON_SELL_DAILY_CAP = builder
                 .comment("每名玩家每天出售宝可梦可获得的 EMC 上限", "默认: 5000")
                 .defineInRange("dailyCap", 5_000L, 0L, Long.MAX_VALUE / 4);
+        POKEMON_SELL_PER_SALE_CAP = builder
+                .comment("单笔出售宝可梦可获得的 EMC 上限", "默认: 3000")
+                .defineInRange("perSaleCap", 3_000L, 0L, Long.MAX_VALUE / 4);
         builder.pop();
 
         SPEC = builder.build();
@@ -323,13 +328,17 @@ public final class PokeTradeConfig {
         return SPEC.isLoaded() ? TRADE_FEE_PERCENT.get() : 0;
     }
 
-    /** 凝聚器目标最高 EMC；配置未加载时回退 100000。 */
+    /** 凝聚器目标最高 EMC；配置未加载时回退 50000。 */
     public static long condenserMaxTargetValue() {
-        return SPEC.isLoaded() ? CONDENSER_MAX_TARGET_VALUE.get() : 100_000L;
+        return SPEC.isLoaded() ? CONDENSER_MAX_TARGET_VALUE.get() : 50_000L;
     }
 
     public static long pokemonSellDailyCap() {
         return SPEC.isLoaded() ? POKEMON_SELL_DAILY_CAP.get() : 5_000L;
+    }
+
+    public static long pokemonSellPerSaleCap() {
+        return SPEC.isLoaded() ? POKEMON_SELL_PER_SALE_CAP.get() : 3_000L;
     }
 
     /** [CHANGED] 会话 #10：Shift 直接贩卖归属键。客户端 spec 未加载（服务端/GameTest/JUnit）

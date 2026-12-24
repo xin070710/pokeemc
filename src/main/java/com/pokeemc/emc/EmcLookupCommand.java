@@ -34,6 +34,8 @@ public final class EmcLookupCommand {
                                                         com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 6))
                                                 .executes(ctx -> sellParty(ctx.getSource(),
                                                         com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "slot")))))
+                                .then(Commands.literal("sellstatus")
+                                        .executes(ctx -> sellStatus(ctx.getSource())))
                                 .then(Commands.literal("sellpc")
                                         .then(Commands.argument("box",
                                                         com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 40))
@@ -203,13 +205,24 @@ public final class EmcLookupCommand {
                                   com.pixelmonmod.pixelmon.api.pokemon.Pokemon pokemon,
                                   Runnable remove, Runnable restore) {
         if (pokemon.isUntradeable()
-                || PokemonEmcPolicy.protectedSpecies(pokemon.isLegendary(), pokemon.isMythical(), pokemon.isUltraBeast())) {
+                || PokemonEmcPolicy.protectedPokemon(pokemon.isLegendary(), pokemon.isMythical(),
+                pokemon.isUltraBeast(), pokemon.isEgg(), pokemon.isParadox())) {
             source.sendFailure(Component.translatable("command.poketrade.emc.sell_protected",
                     pokemon.getSpecies().getName()));
             return 0;
         }
+        var trade = com.pokeemc.trade.service.TradeRuntime.service();
+        if (trade != null && trade.snapshot(player.getUUID()).isPresent()) {
+            source.sendFailure(Component.translatable("command.poketrade.emc.sell_in_trade"));
+            return 0;
+        }
         long value = PokemonEmc.valueOf(pokemon.getPokemonLevel(), pokemon.isShiny());
-        long day = player.level().getDayTime() / 24_000L;
+        long perSale = com.pokeemc.config.PokeTradeConfig.pokemonSellPerSaleCap();
+        if (!PokemonEmcPolicy.withinPerSaleCap(value, perSale)) {
+            source.sendFailure(Component.translatable("command.poketrade.emc.sell_per_sale", perSale));
+            return 0;
+        }
+        long day = PokemonEmcPolicy.saleDay(player.level().getGameTime());
         var tag = player.getPersistentData();
         if (tag.getLong("pokeemc_emc_day") != day) {
             tag.putLong("pokeemc_emc_day", day);
@@ -231,6 +244,25 @@ public final class EmcLookupCommand {
         tag.putLong("pokeemc_emc_sold", already + value);
         source.sendSuccess(() -> Component.translatable(
                 "command.poketrade.emc.sell_ok", name, value, cap - already - value), false);
+        return 1;
+    }
+
+    private static int sellStatus(CommandSourceStack source) {
+        ServerPlayer player;
+        try {
+            player = source.getPlayerOrException();
+        } catch (Exception e) {
+            source.sendFailure(Component.translatable("command.poketrade.emc.player_only"));
+            return 0;
+        }
+        long day = PokemonEmcPolicy.saleDay(player.level().getGameTime());
+        var tag = player.getPersistentData();
+        long already = tag.getLong("pokeemc_emc_day") == day ? tag.getLong("pokeemc_emc_sold") : 0L;
+        long cap = com.pokeemc.config.PokeTradeConfig.pokemonSellDailyCap();
+        long perSale = com.pokeemc.config.PokeTradeConfig.pokemonSellPerSaleCap();
+        long left = Math.max(0L, cap - already);
+        source.sendSuccess(() -> Component.translatable(
+                "command.poketrade.emc.sell_status", already, cap, left, perSale), false);
         return 1;
     }
 }

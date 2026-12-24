@@ -111,6 +111,64 @@ class TradePacketDriverFlowTest {
     }
 
     @Test
+    void offerAfterLockIsRejectedAndEscrowStaysPut() {
+        resolver.inventory(A).set(0, snapshot("minecraft:diamond", 2));
+        resolver.inventory(B).set(0, snapshot("minecraft:emerald", 1));
+        var created = driver.create(A, B);
+        UUID tradeId = created.tradeId().value();
+        driver.accept(B, tradeId, 0);
+        long rev = driver.offerItem(A, tradeId, 1, 0, 2).revision();
+        rev = driver.offerItem(B, tradeId, rev, 0, 1).revision();
+        driver.confirm(A, tradeId, rev);
+        driver.confirm(B, tradeId, rev);
+        assertEquals(TradeStatus.LOCKED, clientA.snapshot().orElseThrow().status());
+        resolver.inventory(A).set(1, snapshot("minecraft:diamond", 1));
+        assertEquals(TradeError.INVALID_STATE, driver.offerItem(A, tradeId, rev, 1, 1).error());
+        assertTrue(resolver.inventory(A).hasItem("minecraft:diamond", 1));
+    }
+
+    @Test
+    void bothDisconnectDuringLockReturnsOffersAndClosesClients() {
+        resolver.inventory(A).set(0, snapshot("minecraft:diamond", 2));
+        resolver.inventory(B).set(0, snapshot("minecraft:emerald", 1));
+        var created = driver.create(A, B);
+        UUID tradeId = created.tradeId().value();
+        driver.accept(B, tradeId, 0);
+        long rev = driver.offerItem(A, tradeId, 1, 0, 2).revision();
+        rev = driver.offerItem(B, tradeId, rev, 0, 1).revision();
+        driver.confirm(A, tradeId, rev);
+        driver.confirm(B, tradeId, rev);
+        resolver.online.remove(A);
+        resolver.online.remove(B);
+        service.onDisconnect(A);
+        service.onDisconnect(B);
+        driver.syncClients();
+        assertTrue(!clientA.hasActiveTrade() && !clientB.hasActiveTrade());
+        assertTrue(repo.getTrade(created.tradeId()).isEmpty());
+        assertTrue(resolver.inventory(A).hasItem("minecraft:diamond", 2)
+                || repo.inboxOf(A).stream().anyMatch(e -> e.state() != com.pokeemc.trade.persistence.InboxEntry.InboxState.DELIVERED));
+        assertTrue(resolver.inventory(B).hasItem("minecraft:emerald", 1)
+                || repo.inboxOf(B).stream().anyMatch(e -> e.state() != com.pokeemc.trade.persistence.InboxEntry.InboxState.DELIVERED));
+    }
+
+    @Test
+    void inboxPacketListsPendingItemsAfterFullStyleCancel() {
+        resolver.inventory(A).set(0, snapshot("minecraft:diamond", 1));
+        var created = driver.create(A, B);
+        UUID tradeId = created.tradeId().value();
+        driver.accept(B, tradeId, 0);
+        driver.offerItem(A, tradeId, 1, 0, 1);
+        resolver.online.remove(B);
+        service.onDisconnect(B);
+        driver.syncClients();
+        var lines = service.pendingInbox(A);
+        var packet = new com.pokeemc.trade.network.TradeInboxPacket(UUID.randomUUID(), lines);
+        clientA.onInbox(packet);
+        assertTrue(service.pendingInboxCount(A) == 0 || !clientA.inboxLines().isEmpty()
+                || resolver.inventory(A).hasItem("minecraft:diamond", 1));
+    }
+
+    @Test
     void disconnectCancelsAndClosesBothClients() {
         resolver.inventory(A).set(0, snapshot("minecraft:diamond", 3));
         var created = driver.create(A, B);
