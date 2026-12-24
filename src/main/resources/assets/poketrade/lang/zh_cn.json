@@ -284,6 +284,8 @@
   "command.poketrade.emc.party_empty": "队伍中没有宝可梦",
   "command.poketrade.emc.party_slot": "队伍 %s：%s Lv%s = %s EMC",
   "command.poketrade.emc.party_total": "队伍共 %s 只，合计 %s EMC（仅估价，不可直接兑换）",
+  "command.poketrade.emc.pc_empty": "PC 中没有宝可梦",
+  "command.poketrade.emc.pc_total": "PC 共 %s 只，合计 %s EMC，其中 %s 只可在保护规则下兑换",
   "command.poketrade.emc.sell_empty": "队伍第 %s 格是空的",
   "command.poketrade.emc.sell_protected": "%s 受传说/幻兽/究极异兽或不可交易保护，不能兑换 EMC",
   "command.poketrade.emc.sell_last": "不能卖掉最后一只可用宝可梦",

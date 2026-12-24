@@ -5,7 +5,7 @@
 基于「等价交换」理念、面向 **Pixelmon（像素宝可梦重铸）** 的 NeoForge 附属模组：自研 EMC/PKM 经济，加上交易所、远程仓储和玩家交易。
 
 [![NeoForge](https://img.shields.io/badge/NeoForge-1.21.1-blue)](#)
-[![Version](https://img.shields.io/badge/version-1.0.0--beta.7-orange)](#)
+[![Version](https://img.shields.io/badge/version-1.0.0--beta.8-orange)](#)
 
 ---
 
@@ -22,7 +22,7 @@ PokeEMC 把等价交换带进 Pixelmon 生存：物品有 EMC（本模组里也�
 - **等价交换** — EMC 价值、能量凝聚器、转化桌、便携转化桌
 - **远程仓储** — 浏览箱子/潜影盒/凝聚器，搜索、ACL、认领保护
 - **玩家交易** — 物品、宝可元、宝可梦托管交易；锁定倒计时后自动成交；掉线取消并退回托管；双方掉线也不会复制或吞掉资产；收件箱可在界面里逐条查看
-- **估价命令** — `/poketrade emc` 查看手持物品价值；`/poketrade emc party` 查看队伍宝可梦 EMC 估价；`/poketrade emc sellparty <格>` 与 `/poketrade emc sellpc <箱> <格>` 在传说保护与每日上限内兑换普通宝可梦
+- **估价命令** — `/poketrade emc` 查看手持物品价值；`/poketrade emc party` 与 `/poketrade emc pc` 查看队伍和 PC 的宝可梦 EMC 估价；`/poketrade emc sellparty <格>` 与 `/poketrade emc sellpc <箱> <格>` 在传说保护与每日上限内兑换普通宝可梦
 - **手续费** — 钱包已用幂等账本包装；服务器把 `trade.feePercent` 设为大于 0 即可收取百分比手续费
 
 ### 安装

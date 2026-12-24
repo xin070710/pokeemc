@@ -283,6 +283,21 @@ public class ExchangeGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public void learningModeRejectsUnsoldTransmutation(GameTestHelper helper) {
+        ServerPlayer p = FakePlayerFactory.get(helper.getLevel(), new com.mojang.authlib.GameProfile(
+                UUID.fromString("dddddddd-dddd-dddd-dddd-dddddddddddd"), "learnTable"));
+        helper.setBlock(new net.minecraft.core.BlockPos(1, 1, 1),
+                com.pokeemc.registry.ModBlocks.TRANSMUTATION_TABLE.get().defaultBlockState());
+        var be = helper.getLevel().getBlockEntity(helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1)));
+        check(helper, be instanceof com.pokeemc.blockentity.TransmutationTableBlockEntity, "转化桌方块实体应存在");
+        var menu = new com.pokeemc.menu.TransmutationTableMenu(
+                1, p.getInventory(), (com.pokeemc.blockentity.TransmutationTableBlockEntity) be);
+        TradeResult r = menu.purchase(stackOf("minecraft:stick", 1), 1);
+        check(helper, r == TradeResult.UNKNOWN_ITEM, "学习模式未出售过的物品不能从转化桌兑换，实际 " + r);
+        helper.succeed();
+    }
+
     /**
      * 会话 #14 回归：买入球种感知键必须还原 POKE_BALL 组件（BuyMarketService.buyBatch
      * 交付改经 PokeballIdentity.decode）——买入大师球到手是大师球，不降级成精灵球。

@@ -90,6 +90,14 @@ public final class TradePacketDriver {
                         packet.inventorySlot(), packet.count()));
     }
 
+    public void requestInbox(UUID actor, com.pokeemc.trade.client.TradeClientState client) {
+        RequestTradeInboxPacket request = roundTrip(RequestTradeInboxPacket.STREAM_CODEC,
+                new RequestTradeInboxPacket(UUID.randomUUID()));
+        TradeInboxPacket response = roundTrip(TradeInboxPacket.STREAM_CODEC,
+                new TradeInboxPacket(request.requestId(), service.pendingInbox(actor)));
+        client.onInbox(response);
+    }
+
     public void syncClients() {
         syncOne(playerA, clientA, "A", "B");
         syncOne(playerB, clientB, "B", "A");

@@ -198,6 +198,11 @@ public class TradeGameTests {
         fx.service.claim(fx.idA);
         helper.assertTrue(count(fx.a, "minecraft:diamond") == 2, "relogin claim restores diamonds");
         helper.assertTrue(fx.service.pendingInbox(fx.idA).isEmpty(), "inbox empty after claim");
+        var client = new com.pokeemc.trade.client.TradeClientState();
+        var driver = new com.pokeemc.trade.network.TradePacketDriver(
+                fx.service, fx.idA, fx.idB, client, new com.pokeemc.trade.client.TradeClientState());
+        driver.requestInbox(fx.idA, client);
+        helper.assertTrue(client.inboxLines().isEmpty(), "inbox packet empty after claim");
         helper.succeed();
     }
 

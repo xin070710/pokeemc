@@ -284,6 +284,8 @@
   "command.poketrade.emc.party_empty": "Party is empty",
   "command.poketrade.emc.party_slot": "Party %s: %s Lv%s = %s EMC",
   "command.poketrade.emc.party_total": "Party %s Pokemon, total %s EMC (valuation only)",
+  "command.poketrade.emc.pc_empty": "PC has no Pokemon",
+  "command.poketrade.emc.pc_total": "PC %s Pokemon, total %s EMC, %s sellable under protection rules",
   "command.poketrade.emc.sell_empty": "Party slot %s is empty",
   "command.poketrade.emc.sell_protected": "%s is legendary/mythical/ultra beast or untradeable and cannot be sold for EMC",
   "command.poketrade.emc.sell_last": "You cannot sell your last usable Pokemon",

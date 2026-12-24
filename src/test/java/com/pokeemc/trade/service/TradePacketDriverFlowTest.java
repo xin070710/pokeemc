@@ -158,14 +158,19 @@ class TradePacketDriverFlowTest {
         UUID tradeId = created.tradeId().value();
         driver.accept(B, tradeId, 0);
         driver.offerItem(A, tradeId, 1, 0, 1);
+        resolver.online.remove(A);
         resolver.online.remove(B);
         service.onDisconnect(B);
         driver.syncClients();
-        var lines = service.pendingInbox(A);
-        var packet = new com.pokeemc.trade.network.TradeInboxPacket(UUID.randomUUID(), lines);
-        clientA.onInbox(packet);
-        assertTrue(service.pendingInboxCount(A) == 0 || !clientA.inboxLines().isEmpty()
+        driver.requestInbox(A, clientA);
+        assertEquals(service.pendingInboxCount(A), clientA.inboxLines().size());
+        assertTrue(service.pendingInboxCount(A) > 0
                 || resolver.inventory(A).hasItem("minecraft:diamond", 1));
+        resolver.online.add(A);
+        service.claim(A);
+        driver.requestInbox(A, clientA);
+        assertTrue(clientA.inboxLines().isEmpty());
+        assertTrue(resolver.inventory(A).hasItem("minecraft:diamond", 1));
     }
 
     @Test

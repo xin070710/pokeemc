@@ -29,6 +29,8 @@ public final class EmcLookupCommand {
                                 .executes(ctx -> lookupHeld(ctx.getSource()))
                                 .then(Commands.literal("party")
                                         .executes(ctx -> lookupParty(ctx.getSource())))
+                                .then(Commands.literal("pc")
+                                        .executes(ctx -> lookupPc(ctx.getSource())))
                                 .then(Commands.literal("sellparty")
                                         .then(Commands.argument("slot",
                                                         com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 6))
@@ -128,6 +130,52 @@ public final class EmcLookupCommand {
         int partyCount = counted;
         source.sendSuccess(() -> Component.translatable(
                 "command.poketrade.emc.party_total", partyCount, partyTotal), false);
+        return 1;
+    }
+
+    private static int lookupPc(CommandSourceStack source) {
+        ServerPlayer player;
+        try {
+            player = source.getPlayerOrException();
+        } catch (Exception e) {
+            source.sendFailure(Component.translatable("command.poketrade.emc.player_only"));
+            return 0;
+        }
+        if (!net.neoforged.fml.ModList.get().isLoaded("pixelmon")) {
+            source.sendFailure(Component.translatable("command.poketrade.emc.party_unavailable"));
+            return 0;
+        }
+        var pc = com.pixelmonmod.pixelmon.api.storage.StorageProxy.getPCForPlayerNow(player);
+        long total = 0;
+        int counted = 0;
+        int sellable = 0;
+        for (int box = 0; box < pc.getBoxCount(); box++) {
+            var pcBox = pc.getBox(box);
+            for (int slot = 0; slot < pcBox.maxSize(); slot++) {
+                var pokemon = pc.get(box, slot);
+                if (pokemon == null) {
+                    continue;
+                }
+                long value = PokemonEmc.valueOf(pokemon.getPokemonLevel(), pokemon.isShiny());
+                total = EmcMath.addExact(total, value);
+                counted++;
+                boolean blocked = pokemon.isUntradeable()
+                        || PokemonEmcPolicy.protectedPokemon(pokemon.isLegendary(), pokemon.isMythical(),
+                        pokemon.isUltraBeast(), pokemon.isEgg(), pokemon.isParadox());
+                if (!blocked) {
+                    sellable++;
+                }
+            }
+        }
+        if (counted == 0) {
+            source.sendFailure(Component.translatable("command.poketrade.emc.pc_empty"));
+            return 0;
+        }
+        long pcTotal = total;
+        int pcCount = counted;
+        int pcSellable = sellable;
+        source.sendSuccess(() -> Component.translatable(
+                "command.poketrade.emc.pc_total", pcCount, pcTotal, pcSellable), false);
         return 1;
     }
 

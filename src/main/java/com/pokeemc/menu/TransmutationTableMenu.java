@@ -205,6 +205,10 @@ public class TransmutationTableMenu extends StorageBrowserMenu {
         if (target.isEmpty()) {
             return TradeResult.UNKNOWN_ITEM;
         }
+        if (ownerPlayer != null
+                && !com.pokeemc.exchange.market.LearningPurchaseGate.allows(ownerPlayer.getUUID(), target)) {
+            return TradeResult.UNKNOWN_ITEM;
+        }
         if (count > target.getMaxStackSize()) {
             return TradeResult.INVALID_QUANTITY;
         }

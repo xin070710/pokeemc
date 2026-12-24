@@ -32,6 +32,7 @@ public class CondenserMenu extends AbstractContainerMenu {
     private static final int HOTBAR_END = 38;
 
     private final CondenserBlockEntity condenser;
+    private final java.util.UUID ownerId;
     private final DataSlot pkmHigh;
     private final DataSlot pkmLow;
     private boolean processingInput = false;
@@ -48,6 +49,7 @@ public class CondenserMenu extends AbstractContainerMenu {
     public CondenserMenu(int containerId, Inventory playerInventory, CondenserBlockEntity condenser) {
         super(ModMenuTypes.CONDENSER.get(), containerId);
         this.condenser = condenser;
+        this.ownerId = playerInventory.player != null ? playerInventory.player.getUUID() : null;
         this.target = condenser != null ? condenser.getTarget() : null;
 
         this.addSlot(new Slot(condenser != null ? condenser.getInputContainer() : new net.minecraft.world.SimpleContainer(1), 0, 44, 37) {
@@ -115,6 +117,10 @@ public class CondenserMenu extends AbstractContainerMenu {
             }
             long value = PKMManager.getPkm(normalized);
             if (value > com.pokeemc.config.PokeTradeConfig.condenserMaxTargetValue()) {
+                return;
+            }
+            if (ownerId == null
+                    || !com.pokeemc.exchange.market.LearningPurchaseGate.allows(ownerId, normalized)) {
                 return;
             }
             condenser.setTarget(normalized);
