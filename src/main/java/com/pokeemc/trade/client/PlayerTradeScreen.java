@@ -662,6 +662,11 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
         pkmAdd100kButton.visible = view == View.OWN_ASSETS && assetKind == AssetPageKind.PKM;
         confirmButton.active = TradeScreenModel.confirmEnabled(state.snapshot().orElse(null));
         cancelButton.active = TradeScreenModel.cancelEnabled(state.snapshot().orElse(null));
+        boolean offerOpen = TradeScreenModel.offerEnabled(state.snapshot().orElse(null));
+        assetsButton.active = offerOpen;
+        prefToggleButton.active = TradeScreenModel.preferenceEnabled(state.snapshot().orElse(null));
+        pkmAdd10kButton.active = offerOpen;
+        pkmAdd100kButton.active = offerOpen;
     }
 
     // ------------------------------------------------------------------ 工具

@@ -88,6 +88,8 @@ public class PokemonEmcGameTests {
         helper.assertTrue(pc.get(0, 0) == null, "confirmed PC sale removes ordinary Pokemon");
         long after = com.pokeemc.economy.PixelmonWallet.getBalance(player);
         helper.assertTrue(after > before, "PC sale must credit Pixelmon wallet, before=" + before + " after=" + after);
+        helper.assertTrue(pc.get(0, 1) != null, "PC sale remaining hint must keep protected legendary");
+        commands.performPrefixedCommand(source, "poketrade emc pc");
         helper.succeed();
     }
 }

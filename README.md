@@ -5,7 +5,7 @@
 基于「等价交换」理念、面向 **Pixelmon（像素宝可梦重铸）** 的 NeoForge 附属模组：自研 EMC/PKM 经济，加上交易所、远程仓储和玩家交易。
 
 [![NeoForge](https://img.shields.io/badge/NeoForge-1.21.1-blue)](#)
-[![Version](https://img.shields.io/badge/version-1.0.0--beta.18-orange)](#)
+[![Version](https://img.shields.io/badge/version-1.0.0--beta.19-orange)](#)
 
 ---
 
@@ -32,7 +32,7 @@ PokeEMC 把等价交换带进 Pixelmon 生存：物品有 EMC（本模组里也�
 3. 把 PokeEMC 的 `.jar` 放进 `mods`；
 4. 客户端与服务端必须使用同一协议版本（当前为 **10**）。
 5. 交易结束后若物品未到账，打开交易界面的「收件箱」或使用 `/poketrade trade claim`；`/poketrade trade inbox` 会列出每一条未领取资产。
-6. `/poketrade emc party` 可查看队伍宝可梦的 EMC 估价。`/poketrade emc sellparty <1-6>` 与 `/poketrade emc sellpc <箱> <格>` 先预览，末尾加 `confirm` 才兑换；传说、幻兽、究极异兽、蛋和悖谬种不能卖；默认单笔最多 3000 EMC、每天最多 5000 EMC。`/poketrade emc sellstatus` 可查看剩余额度。人工实机检查见 [`docs/TRADE_MANUAL_CHECKLIST.md`](docs/TRADE_MANUAL_CHECKLIST.md)。
+6. `/poketrade emc party` 可查看队伍宝可梦的 EMC 估价。`/poketrade emc sellparty <1-6>` 与 `/poketrade emc sellpc <箱> <格>` 先预览，末尾加 `confirm` 才兑换；传说、幻兽、究极异兽、蛋和悖谬种不能卖；默认单笔最多 3000 EMC、每天最多 5000 EMC。出售成功后会提示队伍剩余估价；PC 出售还会提示剩余可兑换只数。`/poketrade emc sellstatus` 可查看剩余额度。人工实机检查见 [`docs/TRADE_MANUAL_CHECKLIST.md`](docs/TRADE_MANUAL_CHECKLIST.md)。
 
 ### 从源码构建
 

@@ -77,6 +77,15 @@ public final class TradePacketDriver {
                 () -> service.confirm(actor, new TradeId(packet.tradeId()), packet.expectedRevision()));
     }
 
+    public TradeResult setPreference(UUID actor, UUID tradeId, long revision,
+                                    com.pokeemc.trade.model.DeliveryPreference preference) {
+        SetDeliveryPreferencePacket packet = roundTrip(SetDeliveryPreferencePacket.STREAM_CODEC,
+                new SetDeliveryPreferencePacket(UUID.randomUUID(), tradeId, revision, preference));
+        return mutate(actor, packet.requestId(), TradePacketBoundaries.checkSetPreference(packet),
+                () -> service.setDeliveryPreference(actor, new TradeId(packet.tradeId()),
+                        packet.expectedRevision(), packet.preference()));
+    }
+
     public TradeResult cancel(UUID actor, UUID tradeId, long revision) {
         CancelTradePacket packet = roundTrip(CancelTradePacket.STREAM_CODEC,
                 new CancelTradePacket(UUID.randomUUID(), tradeId, revision));

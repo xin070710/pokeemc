@@ -221,7 +221,7 @@ public final class EmcLookupCommand {
             return 0;
         }
         var position = new com.pixelmonmod.pixelmon.api.storage.StoragePosition(-1, slot);
-        return sellStored(source, player, pokemon, confirm,
+        return sellStored(source, player, pokemon, confirm, false,
                 () -> party.set(position, null),
                 () -> party.set(position, pokemon));
     }
@@ -255,14 +255,14 @@ public final class EmcLookupCommand {
             source.sendFailure(Component.translatable("command.poketrade.emc.sell_pc_empty", box1Based, slot1Based));
             return 0;
         }
-        return sellStored(source, player, pokemon, confirm,
+        return sellStored(source, player, pokemon, confirm, true,
                 () -> pc.set(box, slot, null),
                 () -> pc.set(box, slot, pokemon));
     }
 
     private static int sellStored(CommandSourceStack source, ServerPlayer player,
                                   com.pixelmonmod.pixelmon.api.pokemon.Pokemon pokemon,
-                                  boolean confirm, Runnable remove, Runnable restore) {
+                                  boolean confirm, boolean fromPc, Runnable remove, Runnable restore) {
         var trade = com.pokeemc.trade.service.TradeRuntime.service();
         boolean inTrade = trade != null && trade.snapshot(player.getUUID()).isPresent();
         long value = PokemonEmc.valueOf(pokemon.getPokemonLevel(), pokemon.isShiny());
@@ -314,7 +314,38 @@ public final class EmcLookupCommand {
         PartyQuote remain = partyQuote(player);
         source.sendSuccess(() -> Component.translatable(
                 "command.poketrade.emc.sell_remain_party", remain.count(), remain.total()), false);
+        if (fromPc) {
+            PcQuote pcRemain = pcQuote(player);
+            source.sendSuccess(() -> Component.translatable(
+                    "command.poketrade.emc.sell_remain_pc", pcRemain.sellable()), false);
+        }
         return 1;
+    }
+
+    private static PcQuote pcQuote(ServerPlayer player) {
+        var pc = com.pixelmonmod.pixelmon.api.storage.StorageProxy.getPCForPlayerNow(player);
+        int sellable = 0;
+        if (pc != null) {
+            for (int box = 0; box < pc.getBoxCount(); box++) {
+                var pcBox = pc.getBox(box);
+                for (int slot = 0; slot < pcBox.maxSize(); slot++) {
+                    var pokemon = pc.get(box, slot);
+                    if (pokemon == null) {
+                        continue;
+                    }
+                    boolean blocked = pokemon.isUntradeable()
+                            || PokemonEmcPolicy.protectedPokemon(pokemon.isLegendary(), pokemon.isMythical(),
+                            pokemon.isUltraBeast(), pokemon.isEgg(), pokemon.isParadox());
+                    if (!blocked) {
+                        sellable++;
+                    }
+                }
+            }
+        }
+        return new PcQuote(sellable);
+    }
+
+    private record PcQuote(int sellable) {
     }
 
     private static PartyQuote partyQuote(ServerPlayer player) {

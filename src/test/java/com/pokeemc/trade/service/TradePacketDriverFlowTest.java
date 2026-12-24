@@ -147,6 +147,33 @@ class TradePacketDriverFlowTest {
     }
 
     @Test
+    void lockedTradeRejectsPreferenceAndOfferWithoutUnlocking() {
+        resolver.inventory(A).set(0, snapshot("minecraft:diamond", 2));
+        resolver.inventory(A).set(1, snapshot("minecraft:diamond", 1));
+        resolver.inventory(B).set(0, snapshot("minecraft:emerald", 1));
+        var created = driver.create(A, B);
+        UUID tradeId = created.tradeId().value();
+        driver.accept(B, tradeId, 0);
+        long rev = driver.offerItem(A, tradeId, 1, 0, 2).revision();
+        rev = driver.offerItem(B, tradeId, rev, 0, 1).revision();
+        assertTrue(driver.confirm(A, tradeId, rev).success());
+        assertTrue(driver.confirm(B, tradeId, rev).success());
+        assertEquals(TradeStatus.LOCKED, clientA.snapshot().orElseThrow().status());
+        long lockedRev = clientA.snapshot().orElseThrow().revision();
+
+        DeliveryPreference inbox = new DeliveryPreference(
+                DeliveryPreference.ItemDestination.INBOX, DeliveryPreference.PokemonDestination.INBOX);
+        assertEquals(TradeError.INVALID_STATE, driver.setPreference(A, tradeId, lockedRev, inbox).error());
+        assertEquals(TradeError.INVALID_STATE, driver.offerItem(A, tradeId, lockedRev, 1, 1).error());
+        assertEquals(TradeStatus.LOCKED, clientA.snapshot().orElseThrow().status());
+        assertEquals(TradeStatus.LOCKED, clientB.snapshot().orElseThrow().status());
+        assertEquals(lockedRev, clientA.snapshot().orElseThrow().revision());
+        assertTrue(resolver.inventory(A).hasItem("minecraft:diamond", 1));
+        assertFalse(com.pokeemc.trade.client.TradeScreenModel.preferenceEnabled(clientA.snapshot().orElseThrow()));
+        assertFalse(com.pokeemc.trade.client.TradeScreenModel.offerEnabled(clientA.snapshot().orElseThrow()));
+    }
+
+    @Test
     void duplicateConfirmPacketDoesNotLockTwiceOrSwapEarly() {
         resolver.inventory(A).set(0, snapshot("minecraft:diamond", 2));
         resolver.inventory(B).set(0, snapshot("minecraft:emerald", 1));

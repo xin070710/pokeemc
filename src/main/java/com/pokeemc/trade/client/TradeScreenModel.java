@@ -23,6 +23,15 @@ public final class TradeScreenModel {
         return snapshot != null && snapshot.status().cancellable();
     }
 
+    /** 报价和交付偏好只能在 OPEN 时改；锁定后按钮必须关掉，避免发出会被拒绝的包。 */
+    public static boolean offerEnabled(TradeSnapshotPacket snapshot) {
+        return snapshot != null && snapshot.status() == TradeStatus.OPEN;
+    }
+
+    public static boolean preferenceEnabled(TradeSnapshotPacket snapshot) {
+        return offerEnabled(snapshot);
+    }
+
     public static boolean inboxClaimEnabled(int pendingLines) {
         return pendingLines > 0;
     }

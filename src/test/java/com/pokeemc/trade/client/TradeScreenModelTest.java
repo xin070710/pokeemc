@@ -23,6 +23,11 @@ class TradeScreenModelTest {
         assertTrue(TradeScreenModel.cancelEnabled(snapshot(TradeStatus.OPEN, 0L)));
         assertTrue(TradeScreenModel.cancelEnabled(snapshot(TradeStatus.LOCKED, 4_000L)));
         assertFalse(TradeScreenModel.cancelEnabled(null));
+        assertTrue(TradeScreenModel.offerEnabled(snapshot(TradeStatus.OPEN, 0L)));
+        assertFalse(TradeScreenModel.offerEnabled(snapshot(TradeStatus.LOCKED, 4_000L)));
+        assertTrue(TradeScreenModel.preferenceEnabled(snapshot(TradeStatus.OPEN, 0L)));
+        assertFalse(TradeScreenModel.preferenceEnabled(snapshot(TradeStatus.LOCKED, 4_000L)));
+        assertFalse(TradeScreenModel.preferenceEnabled(null));
     }
 
     @Test

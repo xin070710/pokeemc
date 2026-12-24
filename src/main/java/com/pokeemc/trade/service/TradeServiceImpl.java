@@ -827,7 +827,7 @@ public final class TradeServiceImpl implements TradeService {
                 repo.updateTrade(tradeId, t -> trade);
             }
             return result;
-        } catch (IllegalArgumentException ex) {
+        } catch (IllegalArgumentException | IllegalStateException ex) {
             // 状态机非法迁移等：不持久化，返回稳定错误
             return TradeResult.fail(tradeId, TradeError.INVALID_STATE);
         }
