@@ -13,6 +13,7 @@ import com.pokeemc.trade.network.OfferPokemonPacket;
 import com.pokeemc.trade.network.RemoveOfferAssetPacket;
 import com.pokeemc.trade.network.RequestTradeAssetPagePacket;
 import com.pokeemc.trade.network.RequestTradeDirectoryPacket;
+import com.pokeemc.trade.network.RequestTradeInboxPacket;
 import com.pokeemc.trade.network.SetDeliveryPreferencePacket;
 import com.pokeemc.trade.network.TradeAssetPagePacket;
 import com.pokeemc.trade.network.TradeDirectoryPacket;
@@ -43,7 +44,7 @@ import java.util.UUID;
  */
 public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> {
 
-    public enum View { DIRECTORY, WORKSPACE, OWN_ASSETS }
+    public enum View { DIRECTORY, WORKSPACE, OWN_ASSETS, INBOX }
 
     private final TradeClientState state = TradeClientState.INSTANCE;
 
@@ -69,6 +70,8 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
     private Button prefToggleButton;
     private Button pkmAdd10kButton;
     private Button pkmAdd100kButton;
+    private Button inboxButton;
+    private Button inboxClaimButton;
 
     private TradeDirectoryPacket lastDirectory;
     private TradeSnapshotPacket lastSnapshot;
@@ -134,10 +137,15 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
                 .bounds(x + imageWidth - 120, y + imageHeight - 42, 54, 16).build();
         pkmAdd100kButton = Button.builder(Component.literal("+100000"), b -> addPkm(100_000L))
                 .bounds(x + imageWidth - 62, y + imageHeight - 42, 54, 16).build();
+        inboxButton = Button.builder(Component.literal("收件箱"), b -> openInbox())
+                .bounds(x + imageWidth - 180, y + 6, 72, 16).build();
+        inboxClaimButton = Button.builder(Component.literal("领取全部"), b -> sendInboxClaim())
+                .bounds(x + imageWidth - 96, y + imageHeight - 40, 80, 18).build();
 
         for (Button b : List.of(assetsButton, confirmButton, cancelButton, backButton, prefToggleButton,
                 directoryPrevButton, directoryNextButton, assetsPrevButton, assetsNextButton,
-                itemsTab, pkmTab, partyTab, pcTab, pkmAdd10kButton, pkmAdd100kButton)) {
+                itemsTab, pkmTab, partyTab, pcTab, pkmAdd10kButton, pkmAdd100kButton,
+                inboxButton, inboxClaimButton)) {
             addRenderableWidget(b);
         }
 
@@ -147,6 +155,7 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
         } else {
             openView(View.DIRECTORY, AssetPageKind.ITEMS, 0);
             requestDirectory();
+            requestInbox();
         }
     }
 
@@ -161,6 +170,7 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
             case DIRECTORY -> renderDirectory(g, mx, my);
             case WORKSPACE -> renderWorkspace(g, mx, my);
             case OWN_ASSETS -> renderOwnAssets(g, mx, my);
+            case INBOX -> renderInbox(g, mx, my);
         }
         renderTooltip(g, mx, my);
     }
@@ -219,6 +229,27 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
         }
         g.drawString(font, "第 " + (d.page() + 1) + " 页 / 共 " + d.total() + " 人",
                 leftPos + 16, topPos + imageHeight - 22, 0x808080);
+        int pending = state.inboxLines().size();
+        if (pending > 0) {
+            g.drawString(font, "收件箱未领取 " + pending + " 条", leftPos + 120, topPos + imageHeight - 22, 0xFFD27A);
+        }
+    }
+
+    private void renderInbox(GuiGraphics g, int mx, int my) {
+        g.drawString(font, "交易收件箱", leftPos + 16, topPos + 8, 0xFFFFFF);
+        var lines = state.inboxLines();
+        if (lines.isEmpty()) {
+            g.drawString(font, "没有待领取的物品、宝可元或宝可梦", leftPos + 16, topPos + 40, 0x808080);
+            return;
+        }
+        int y = topPos + 32;
+        for (var line : lines) {
+            g.drawString(font, line.label() + "  [" + line.state() + "]", leftPos + 16, y, 0xE0E0E0);
+            y += 12;
+            if (y > topPos + imageHeight - 52) {
+                break;
+            }
+        }
     }
 
     private void renderWorkspace(GuiGraphics g, int mx, int my) {
@@ -556,6 +587,25 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
         if (v == View.OWN_ASSETS) {
             requestAssetPage();
         }
+        if (v == View.INBOX || v == View.DIRECTORY) {
+            requestInbox();
+        }
+    }
+
+    private void openInbox() {
+        openView(View.INBOX, assetKind, 0);
+    }
+
+    private void requestInbox() {
+        PacketDistributor.sendToServer(new RequestTradeInboxPacket(UUID.randomUUID()));
+    }
+
+    private void sendInboxClaim() {
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        if (player != null) {
+            player.connection.sendCommand("poketrade trade claim");
+        }
+        requestInbox();
     }
 
     private void openAssets(AssetPageKind kind) {
@@ -569,6 +619,8 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
     private void goBack() {
         if (view == View.OWN_ASSETS) {
             openView(View.WORKSPACE, assetKind, 0);
+        } else if (view == View.INBOX) {
+            openView(View.DIRECTORY, assetKind, 0);
         } else if (view == View.WORKSPACE) {
             this.onClose();
         } else {
@@ -583,7 +635,9 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
         assetsButton.visible = view == View.WORKSPACE;
         confirmButton.visible = view == View.WORKSPACE;
         cancelButton.visible = view == View.WORKSPACE;
-        backButton.visible = view == View.WORKSPACE || view == View.OWN_ASSETS;
+        backButton.visible = view == View.WORKSPACE || view == View.OWN_ASSETS || view == View.INBOX;
+        inboxButton.visible = view == View.DIRECTORY;
+        inboxClaimButton.visible = view == View.INBOX;
         prefToggleButton.visible = view == View.WORKSPACE;
         directoryPrevButton.visible = view == View.DIRECTORY;
         directoryNextButton.visible = view == View.DIRECTORY;

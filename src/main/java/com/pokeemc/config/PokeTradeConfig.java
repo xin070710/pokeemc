@@ -114,6 +114,8 @@ public final class PokeTradeConfig {
      * 记录警告并继续使用零手续费，待钱包幂等支持落地后启用。
      */
     public static final ModConfigSpec.IntValue TRADE_FEE_PERCENT;
+    /** 凝聚器允许设定的目标物品最高 EMC；超过则拒绝，避免开局直接凝聚大师球。 */
+    public static final ModConfigSpec.LongValue CONDENSER_MAX_TARGET_VALUE;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -190,6 +192,12 @@ public final class PokeTradeConfig {
         TRADE_FEE_PERCENT = builder
                 .comment("PKM 百分比手续费（%）。0=关闭。钱包已用幂等账本包装，>0 时按百分比收取", "默认: 0")
                 .defineInRange("feePercent", 0, 0, 100);
+        builder.pop();
+
+        builder.push("condenser");
+        CONDENSER_MAX_TARGET_VALUE = builder
+                .comment("凝聚器目标物品最高 EMC。默认 100000，挡住大师球等终局物品", "默认: 100000")
+                .defineInRange("maxTargetValue", 100_000L, 1L, Long.MAX_VALUE / 4);
         builder.pop();
 
         SPEC = builder.build();
@@ -305,6 +313,11 @@ public final class PokeTradeConfig {
     /** PKM 百分比手续费（%），未加载时回退默认 0。 */
     public static int feePercent() {
         return SPEC.isLoaded() ? TRADE_FEE_PERCENT.get() : 0;
+    }
+
+    /** 凝聚器目标最高 EMC；配置未加载时回退 100000。 */
+    public static long condenserMaxTargetValue() {
+        return SPEC.isLoaded() ? CONDENSER_MAX_TARGET_VALUE.get() : 100_000L;
     }
 
     /** [CHANGED] 会话 #10：Shift 直接贩卖归属键。客户端 spec 未加载（服务端/GameTest/JUnit）

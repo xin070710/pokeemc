@@ -123,6 +123,8 @@ class TradePayloadFuzzTest {
         out.add(TradeClosedPacket.STREAM_CODEC);
         out.add(TradeDirectoryPacket.STREAM_CODEC);
         out.add(TradeAssetPagePacket.STREAM_CODEC);
+        out.add(RequestTradeInboxPacket.STREAM_CODEC);
+        out.add(TradeInboxPacket.STREAM_CODEC);
         return out;
     }
 

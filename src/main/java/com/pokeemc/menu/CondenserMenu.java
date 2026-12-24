@@ -113,6 +113,10 @@ public class CondenserMenu extends AbstractContainerMenu {
             if (normalized.isEmpty()) {
                 return;
             }
+            long value = PKMManager.getPkm(normalized);
+            if (value > com.pokeemc.config.PokeTradeConfig.condenserMaxTargetValue()) {
+                return;
+            }
             condenser.setTarget(normalized);
         }
         this.target = normalized;

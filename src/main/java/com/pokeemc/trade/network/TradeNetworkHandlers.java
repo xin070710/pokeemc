@@ -148,6 +148,21 @@ public final class TradeNetworkHandlers {
         });
     }
 
+    public static void onInbox(RequestTradeInboxPacket packet, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            ServerPlayer self = playerOf(context);
+            if (self == null) {
+                return;
+            }
+            TradeService service = TradeRuntime.service();
+            if (service == null) {
+                context.reply(TradeResultPacket.fail(packet.requestId(), TradeError.CAPABILITY_UNAVAILABLE));
+                return;
+            }
+            context.reply(new TradeInboxPacket(packet.requestId(), service.pendingInbox(self.getUUID())));
+        });
+    }
+
     public static void onAssetPage(RequestTradeAssetPagePacket packet, IPayloadContext context) {
         context.enqueueWork(() -> {
             ServerPlayer self = playerOf(context);

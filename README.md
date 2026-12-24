@@ -5,7 +5,7 @@
 基于「等价交换」理念、面向 **Pixelmon（像素宝可梦重铸）** 的 NeoForge 附属模组：自研 EMC/PKM 经济，加上交易所、远程仓储和玩家交易。
 
 [![NeoForge](https://img.shields.io/badge/NeoForge-1.21.1-blue)](#)
-[![Version](https://img.shields.io/badge/version-1.0.0--beta.3-orange)](#)
+[![Version](https://img.shields.io/badge/version-1.0.0--beta.4-orange)](#)
 
 ---
 
@@ -21,7 +21,7 @@ PokeEMC 把等价交换带进 Pixelmon 生存：物品有 EMC（本模组里也�
 - **交易所与购物车** — 三栏界面、批量买入、背包/仓储出售、钱包同步
 - **等价交换** — EMC 价值、能量凝聚器、转化桌、便携转化桌
 - **远程仓储** — 浏览箱子/潜影盒/凝聚器，搜索、ACL、认领保护
-- **玩家交易** — 物品、宝可元、宝可梦托管交易；锁定倒计时后自动成交；掉线取消并退回托管；双方掉线也不会复制或吞掉资产
+- **玩家交易** — 物品、宝可元、宝可梦托管交易；锁定倒计时后自动成交；掉线取消并退回托管；双方掉线也不会复制或吞掉资产；收件箱可在界面里逐条查看
 - **估价命令** — `/poketrade emc` 查看手持物品价值；`/poketrade emc party` 查看队伍宝可梦 EMC 估价
 - **手续费** — 钱包已用幂等账本包装；服务器把 `trade.feePercent` 设为大于 0 即可收取百分比手续费
 
@@ -30,8 +30,8 @@ PokeEMC 把等价交换带进 Pixelmon 生存：物品有 EMC（本模组里也�
 1. 安装 NeoForge 1.21.1（Pixelmon 9.4.x 需要 21.1.248 或更高）并启动一次；
 2. 把 Pixelmon 放进 `mods`；
 3. 把 PokeEMC 的 `.jar` 放进 `mods`；
-4. 客户端与服务端必须使用同一协议版本（当前为 **9**）。
-5. 交易结束后若物品未到账，使用 `/poketrade trade claim`；`/poketrade trade inbox` 可查看未领取数量。
+4. 客户端与服务端必须使用同一协议版本（当前为 **10**）。
+5. 交易结束后若物品未到账，打开交易界面的「收件箱」或使用 `/poketrade trade claim`；`/poketrade trade inbox` 会列出每一条未领取资产。
 6. `/poketrade emc party` 可查看队伍宝可梦的 EMC 估价（只估价，不兑换）。
 
 ### 从源码构建

@@ -55,6 +55,9 @@ public interface TradeService {
     /** 尚未成功交付的收件箱条目数（PENDING / FAILED） */
     int pendingInboxCount(UUID playerId);
 
+    /** 本人未领取收件箱的可见列表（不含完整 NBT） */
+    java.util.List<InboxLine> pendingInbox(UUID playerId);
+
     /** 玩家当前交易快照（无交易返回 empty） */
     Optional<TradeSnapshot> snapshot(UUID playerId);
 

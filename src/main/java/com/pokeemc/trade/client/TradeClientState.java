@@ -3,9 +3,12 @@ package com.pokeemc.trade.client;
 import com.pokeemc.trade.model.AssetPageKind;
 import com.pokeemc.trade.network.TradeAssetPagePacket;
 import com.pokeemc.trade.network.TradeDirectoryPacket;
+import com.pokeemc.trade.network.TradeInboxPacket;
 import com.pokeemc.trade.network.TradeSnapshotPacket;
+import com.pokeemc.trade.service.InboxLine;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -28,6 +31,7 @@ public class TradeClientState {
     private UUID selfPlayerId;
     private TradeDirectoryPacket directory;
     private boolean lastClosePendingInboxHint;
+    private List<InboxLine> inboxLines = List.of();
     private final Map<PageKey, TradeAssetPagePacket> assetPages = new LinkedHashMap<>();
 
     /** 处理新快照；旧 revision（或相等）不覆盖新值 */
@@ -99,12 +103,22 @@ public class TradeClientState {
         return assetPages.get(new PageKey(kind, page));
     }
 
+    public void onInbox(TradeInboxPacket packet) {
+        inboxLines = packet.lines();
+    }
+
+    public List<InboxLine> inboxLines() {
+        return inboxLines;
+    }
+
     /** 退出世界/切换服务器：清空全部缓存（快照、身份、目录、资产页） */
     public void clear() {
         snapshot = null;
         selfPlayerId = null;
         directory = null;
         assetPages.clear();
+        inboxLines = List.of();
+        lastClosePendingInboxHint = false;
     }
 
     /** 资产页缓存键：类别 + 页码 */

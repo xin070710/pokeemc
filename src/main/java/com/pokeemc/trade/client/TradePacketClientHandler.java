@@ -1,6 +1,7 @@
 package com.pokeemc.trade.client;
 
 import com.pokeemc.trade.network.TradeAssetPagePacket;
+import com.pokeemc.trade.network.TradeInboxPacket;
 import com.pokeemc.trade.network.TradeClosedPacket;
 import com.pokeemc.trade.network.TradeDirectoryPacket;
 import com.pokeemc.trade.network.TradeResultPacket;
@@ -51,5 +52,9 @@ public final class TradePacketClientHandler {
 
     public static void onAssetPage(TradeAssetPagePacket packet, IPayloadContext context) {
         context.enqueueWork(() -> TradeClientState.INSTANCE.onAssetPage(packet));
+    }
+
+    public static void onInbox(TradeInboxPacket packet, IPayloadContext context) {
+        context.enqueueWork(() -> TradeClientState.INSTANCE.onInbox(packet));
     }
 }

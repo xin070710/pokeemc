@@ -4,7 +4,9 @@ import com.mojang.authlib.GameProfile;
 import com.pokeemc.trade.asset.MinecraftPlayerInventoryStore;
 import com.pokeemc.trade.asset.PlayerInventoryStore;
 import com.pokeemc.trade.asset.PokemonStoragePort;
+import com.pokeemc.trade.asset.WalletAccount;
 import com.pokeemc.trade.asset.WalletPort;
+import com.pokeemc.trade.service.PkmPercentageFeePolicy;
 import com.pokeemc.trade.model.PlayerTrade;
 import com.pokeemc.trade.model.TradeId;
 import com.pokeemc.trade.model.TradeStatus;
@@ -111,6 +113,86 @@ public class TradeGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public static void feeCommitChargesPercent(GameTestHelper helper) {
+        Fixture fx = Fixture.createWithFee(helper.getLevel(), 5);
+        fx.resolver.credit(fx.idA, 100);
+        fx.resolver.credit(fx.idB, 200);
+        TradeId id = fx.open();
+        long rev = fx.service.offerPkm(fx.idA, id, 1, 30).revision();
+        rev = fx.service.offerPkm(fx.idB, id, rev, 50).revision();
+        fx.service.confirm(fx.idA, id, rev);
+        fx.service.confirm(fx.idB, id, rev);
+        fx.clock.advance(PlayerTrade.LOCK_DURATION_MILLIS + 1);
+        fx.recovery.tick();
+
+        helper.assertTrue(fx.repo.getTrade(id).isEmpty(), "fee trade must commit");
+        helper.assertTrue(fx.resolver.balance(fx.idA) == 118, "A balance after 5% fee");
+        helper.assertTrue(fx.resolver.balance(fx.idB) == 177, "B balance after 5% fee");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public static void cancelRefundsPkmWithoutChargingFee(GameTestHelper helper) {
+        Fixture fx = Fixture.createWithFee(helper.getLevel(), 5);
+        fx.resolver.credit(fx.idA, 100);
+        fx.resolver.credit(fx.idB, 200);
+        TradeId id = fx.open();
+        long rev = fx.service.offerPkm(fx.idA, id, 1, 30).revision();
+        fx.service.offerPkm(fx.idB, id, rev, 50);
+        fx.service.cancel(fx.idA, id, fx.service.snapshot(fx.idA).orElseThrow().revision());
+        fx.service.claim(fx.idA);
+        fx.service.claim(fx.idB);
+
+        helper.assertTrue(fx.repo.getTrade(id).isEmpty(), "cancel must close trade");
+        helper.assertTrue(fx.resolver.balance(fx.idA) == 100, "A PKM refunded, no fee");
+        helper.assertTrue(fx.resolver.balance(fx.idB) == 200, "B PKM refunded, no fee");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public static void reconnectClaimsInboxAfterDisconnect(GameTestHelper helper) {
+        Fixture fx = Fixture.create(helper.getLevel());
+        fx.a.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 2));
+        TradeId id = fx.open();
+        fx.service.offerItem(fx.idA, id, 1, 0, 2);
+        fx.resolver.online.remove(fx.idA);
+        fx.service.onDisconnect(fx.idA);
+        helper.assertTrue(fx.service.pendingInboxCount(fx.idA) > 0
+                        || count(fx.a, "minecraft:diamond") == 2,
+                "disconnect must keep assets in inbox or return them");
+        fx.resolver.online.add(fx.idA);
+        fx.service.claim(fx.idA);
+        helper.assertTrue(count(fx.a, "minecraft:diamond") == 2, "relogin claim restores diamonds");
+        helper.assertTrue(fx.service.pendingInbox(fx.idA).isEmpty(), "inbox empty after claim");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public static void fullInventoryLeavesVisibleInbox(GameTestHelper helper) {
+        Fixture fx = Fixture.create(helper.getLevel());
+        fx.a.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 1));
+        for (int i = 0; i < fx.b.getInventory().getContainerSize(); i++) {
+            fx.b.getInventory().setItem(i, new ItemStack(Items.COBBLESTONE, 64));
+        }
+        TradeId id = fx.open();
+        long rev = fx.service.offerItem(fx.idA, id, 1, 0, 1).revision();
+        fx.service.confirm(fx.idA, id, rev);
+        fx.service.confirm(fx.idB, id, rev);
+        fx.clock.advance(PlayerTrade.LOCK_DURATION_MILLIS + 1);
+        fx.recovery.tick();
+        fx.service.claim(fx.idB);
+
+        helper.assertTrue(fx.service.pendingInboxCount(fx.idB) > 0, "full inventory must keep inbox");
+        helper.assertTrue(!fx.service.pendingInbox(fx.idB).isEmpty(), "inbox list must be visible");
+        for (int i = 0; i < fx.b.getInventory().getContainerSize(); i++) {
+            fx.b.getInventory().setItem(i, ItemStack.EMPTY);
+        }
+        fx.service.claim(fx.idB);
+        helper.assertTrue(count(fx.b, "minecraft:diamond") == 1, "claim after clearing inventory");
+        helper.succeed();
+    }
+
     private static int count(FakePlayer player, String itemId) {
         int total = 0;
         for (ItemStack stack : player.getInventory().items) {
@@ -148,6 +230,14 @@ public class TradeGameTests {
         }
 
         static Fixture create(ServerLevel level) {
+            return create(level, 0);
+        }
+
+        static Fixture createWithFee(ServerLevel level, int feePercent) {
+            return create(level, feePercent);
+        }
+
+        static Fixture create(ServerLevel level, int feePercent) {
             FakePlayer a = FakePlayerFactory.get(level, new GameProfile(
                     UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1"), "tradeA"));
             FakePlayer b = FakePlayerFactory.get(level, new GameProfile(
@@ -157,12 +247,15 @@ public class TradeGameTests {
             MutableClock clock = new MutableClock(1_000_000L);
             GameResolver resolver = new GameResolver(level, a, b);
             TradeGameTestSupport.Repo repo = new TradeGameTestSupport.Repo();
+            var feePolicy = feePercent > 0
+                    ? new PkmPercentageFeePolicy(resolver.wallet(), repo, feePercent * 100, 0, 0)
+                    : new NoFeePolicy();
             TradeServiceImpl service = new TradeServiceImpl(
                     repo, resolver,
                     TradeGameTestSupport.itemPort(),
                     TradeGameTestSupport.pkmPort(),
                     TradeGameTestSupport.pokemonPort(),
-                    new NoFeePolicy(), ThreadChecker.always(), clock,
+                    feePolicy, ThreadChecker.always(), clock,
                     TradeCapabilityService.basic(resolver, repo));
             TradeRecoveryService recovery = new TradeRecoveryService(
                     service, repo, clock, ThreadChecker.always());
@@ -212,6 +305,7 @@ public class TradeGameTests {
         final java.util.Set<UUID> online = new java.util.HashSet<>();
         private final Map<UUID, FakePlayer> players = new HashMap<>();
         private final ServerLevel level;
+        private final Map<UUID, Long> balances = new HashMap<>();
 
         GameResolver(ServerLevel level, FakePlayer a, FakePlayer b) {
             this.level = level;
@@ -219,6 +313,16 @@ public class TradeGameTests {
             players.put(b.getUUID(), b);
             online.add(a.getUUID());
             online.add(b.getUUID());
+            balances.put(a.getUUID(), 0L);
+            balances.put(b.getUUID(), 0L);
+        }
+
+        void credit(UUID playerId, long amount) {
+            balances.put(playerId, balances.getOrDefault(playerId, 0L) + amount);
+        }
+
+        long balance(UUID playerId) {
+            return balances.getOrDefault(playerId, 0L);
         }
 
         @Override
@@ -245,7 +349,22 @@ public class TradeGameTests {
 
         @Override
         public WalletPort wallet() {
-            return playerId -> java.util.Optional.empty();
+            return playerId -> java.util.Optional.of(new WalletAccount() {
+                @Override public long balance() { return balances.getOrDefault(playerId, 0L); }
+                @Override public boolean debit(long amount) {
+                    long current = balance();
+                    if (amount <= 0) return true;
+                    if (current < amount) return false;
+                    balances.put(playerId, current - amount);
+                    return true;
+                }
+                @Override public boolean credit(long amount) {
+                    if (amount <= 0) return true;
+                    balances.put(playerId, balance() + amount);
+                    return true;
+                }
+                @Override public boolean supportsIdempotency() { return true; }
+            });
         }
 
         @Override

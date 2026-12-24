@@ -215,9 +215,12 @@ public final class TradeCommand {
 
     private static int cmdInbox(CommandSourceStack source) {
         return withPlayerAndService(source, (player, svc) -> {
-            int pending = svc.pendingInboxCount(player.getUUID());
+            var lines = svc.pendingInbox(player.getUUID());
             source.sendSuccess(() -> Component.translatable(
-                    "command.poketrade.trade.inbox", pending), false);
+                    "command.poketrade.trade.inbox", lines.size()), false);
+            for (var line : lines) {
+                source.sendSuccess(() -> Component.literal("- " + line.label() + " [" + line.state() + "]"), false);
+            }
             return 1;
         });
     }

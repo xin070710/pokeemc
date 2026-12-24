@@ -41,6 +41,7 @@ class PokeTradeConfigTest {
         assertTrue(PokeTradeConfig.tradeEnabled());
         assertEquals(20, PokeTradeConfig.sweepIntervalTicks());
         assertEquals(0, PokeTradeConfig.feePercent());
+        assertEquals(100_000L, PokeTradeConfig.condenserMaxTargetValue());
     }
 
     @Test

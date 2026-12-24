@@ -107,7 +107,7 @@ public class CondenserBlockEntity extends BlockEntity {
             return;
         }
         long value = PKMManager.getPkm(targetItem);
-        if (value <= 0) {
+        if (value <= 0 || value > com.pokeemc.config.PokeTradeConfig.condenserMaxTargetValue()) {
             return;
         }
         // 缓冲足够 + 输出槽可放入才凝聚
