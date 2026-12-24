@@ -52,6 +52,8 @@ public class PokemonEmcGameTests {
         commands.performPrefixedCommand(source, "poketrade emc sellparty 1 confirm");
         helper.assertTrue(party.get(new StoragePosition(-1, 0)) == null, "confirmed ordinary sale removes Pokemon");
         helper.assertTrue(party.get(new StoragePosition(-1, 1)) != null, "last remaining usable Pokemon stays");
+        helper.assertTrue(com.pokeemc.exchange.history.SalesHistory.soldItems(player.getUUID()).isEmpty(),
+                "Pokemon EMC sale must not write exchange learning history");
         helper.succeed();
     }
 

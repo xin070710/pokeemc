@@ -284,6 +284,26 @@ public class ExchangeGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public void learningModeRejectsUnsoldCondenserTarget(GameTestHelper helper) {
+        ServerPlayer p = FakePlayerFactory.get(helper.getLevel(), new com.mojang.authlib.GameProfile(
+                UUID.fromString("abababab-abab-abab-abab-abababababab"), "learnCondenser"));
+        helper.setBlock(new net.minecraft.core.BlockPos(2, 1, 1),
+                com.pokeemc.registry.ModBlocks.CONDENSER.get().defaultBlockState());
+        var be = helper.getLevel().getBlockEntity(helper.absolutePos(new net.minecraft.core.BlockPos(2, 1, 1)));
+        check(helper, be instanceof com.pokeemc.blockentity.CondenserBlockEntity, "凝聚器方块实体应存在");
+        var condenser = (com.pokeemc.blockentity.CondenserBlockEntity) be;
+        var menu = new com.pokeemc.menu.CondenserMenu(1, p.getInventory(), condenser);
+        menu.setTarget(stackOf("minecraft:stick", 1));
+        check(helper, condenser.getTarget().isEmpty(), "学习模式未出售过的物品不能设为凝聚器目标");
+        com.pokeemc.exchange.history.SalesHistory.record(p.getUUID(), STICK);
+        menu.setTarget(stackOf("minecraft:stick", 1));
+        if (PKMManager.getPkm(stackOf("minecraft:stick", 1)) > 0) {
+            check(helper, !condenser.getTarget().isEmpty(), "出售过的物品在有 PKM 值时应能设为目标");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
     public void learningModeRejectsUnsoldTransmutation(GameTestHelper helper) {
         ServerPlayer p = FakePlayerFactory.get(helper.getLevel(), new com.mojang.authlib.GameProfile(
                 UUID.fromString("dddddddd-dddd-dddd-dddd-dddddddddddd"), "learnTable"));

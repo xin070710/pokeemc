@@ -120,6 +120,31 @@ class TradePacketDriverFlowTest {
     }
 
     @Test
+    void offerAfterConfirmClearsConfirmationAndNeedsFreshConfirm() {
+        resolver.inventory(A).set(0, snapshot("minecraft:diamond", 2));
+        resolver.inventory(A).set(1, snapshot("minecraft:diamond", 1));
+        resolver.inventory(B).set(0, snapshot("minecraft:emerald", 1));
+        var created = driver.create(A, B);
+        UUID tradeId = created.tradeId().value();
+        driver.accept(B, tradeId, 0);
+        long rev = driver.offerItem(A, tradeId, 1, 0, 2).revision();
+        rev = driver.offerItem(B, tradeId, rev, 0, 1).revision();
+        assertTrue(driver.confirm(A, tradeId, rev).success());
+        assertTrue(clientA.snapshot().orElseThrow().selfConfirmed());
+
+        long next = driver.offerItem(A, tradeId, rev, 1, 1).revision();
+        assertTrue(next > rev);
+        assertTrue(!clientA.snapshot().orElseThrow().selfConfirmed());
+        assertTrue(!clientB.snapshot().orElseThrow().otherConfirmed());
+        assertEquals(TradeError.STALE_REVISION, driver.confirm(B, tradeId, rev).error());
+        assertEquals(TradeStatus.OPEN, clientA.snapshot().orElseThrow().status());
+        assertTrue(driver.confirm(A, tradeId, next).success());
+        assertTrue(driver.confirm(B, tradeId, next).success());
+        assertEquals(TradeStatus.LOCKED, clientA.snapshot().orElseThrow().status());
+        assertEquals(TradeStatus.LOCKED, clientB.snapshot().orElseThrow().status());
+    }
+
+    @Test
     void offerAfterLockIsRejectedAndEscrowStaysPut() {
         resolver.inventory(A).set(0, snapshot("minecraft:diamond", 2));
         resolver.inventory(B).set(0, snapshot("minecraft:emerald", 1));

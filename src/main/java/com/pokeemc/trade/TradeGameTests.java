@@ -133,6 +133,51 @@ public class TradeGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public static void realPartyPokemonTradeSwapsOnce(GameTestHelper helper) {
+        Fixture fx = Fixture.createWithPokemon(helper.getLevel());
+        var partyA = com.pixelmonmod.pixelmon.api.storage.StorageProxy.getPartyNow(fx.a);
+        var partyB = com.pixelmonmod.pixelmon.api.storage.StorageProxy.getPartyNow(fx.b);
+        helper.assertTrue(partyA != null && partyB != null, "Pixelmon party storage must be available");
+        var pikachu = com.pixelmonmod.pixelmon.api.pokemon.PokemonFactory.create(
+                com.pixelmonmod.pixelmon.api.registries.PixelmonSpecies.PIKACHU.getValue().orElseThrow());
+        var rattata = com.pixelmonmod.pixelmon.api.pokemon.PokemonFactory.create(
+                com.pixelmonmod.pixelmon.api.registries.PixelmonSpecies.get("rattata").orElseThrow().getValue().orElseThrow());
+        var eevee = com.pixelmonmod.pixelmon.api.pokemon.PokemonFactory.create(
+                com.pixelmonmod.pixelmon.api.registries.PixelmonSpecies.get("eevee").orElseThrow().getValue().orElseThrow());
+        var magikarp = com.pixelmonmod.pixelmon.api.pokemon.PokemonFactory.create(
+                com.pixelmonmod.pixelmon.api.registries.PixelmonSpecies.get("magikarp").orElseThrow().getValue().orElseThrow());
+        pikachu.setLevel(5);
+        rattata.setLevel(5);
+        eevee.setLevel(5);
+        magikarp.setLevel(5);
+        partyA.set(new com.pixelmonmod.pixelmon.api.storage.StoragePosition(-1, 0), pikachu);
+        partyA.set(new com.pixelmonmod.pixelmon.api.storage.StoragePosition(-1, 1), rattata);
+        partyB.set(new com.pixelmonmod.pixelmon.api.storage.StoragePosition(-1, 0), eevee);
+        partyB.set(new com.pixelmonmod.pixelmon.api.storage.StoragePosition(-1, 1), magikarp);
+
+        TradeId id = fx.open();
+        long rev = fx.service.offerPokemon(fx.idA, id, 1,
+                com.pokeemc.trade.service.PokemonLocator.party(0)).revision();
+        rev = fx.service.offerPokemon(fx.idB, id, rev,
+                com.pokeemc.trade.service.PokemonLocator.party(0)).revision();
+        fx.service.confirm(fx.idA, id, rev);
+        fx.service.confirm(fx.idB, id, rev);
+        fx.clock.advance(PlayerTrade.LOCK_DURATION_MILLIS + 1);
+        fx.recovery.tick();
+
+        helper.assertTrue(fx.repo.getTrade(id).isEmpty(), "pokemon trade must commit");
+        helper.assertTrue(partyA.get(new com.pixelmonmod.pixelmon.api.storage.StoragePosition(-1, 1)) != null,
+                "A keeps the unoffered Pokemon");
+        helper.assertTrue(partyB.get(new com.pixelmonmod.pixelmon.api.storage.StoragePosition(-1, 1)) != null,
+                "B keeps the unoffered Pokemon");
+        helper.assertTrue(hasSpecies(partyA, "eevee"), "A receives B's offered Pokemon once");
+        helper.assertTrue(hasSpecies(partyB, "pikachu"), "B receives A's offered Pokemon once");
+        helper.assertTrue(!hasSpecies(partyA, "pikachu"), "A must not keep the offered Pikachu");
+        helper.assertTrue(!hasSpecies(partyB, "eevee"), "B must not keep the offered Eevee");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
     public static void feeCommitChargesPercent(GameTestHelper helper) {
         Fixture fx = Fixture.createWithFee(helper.getLevel(), 5);
         fx.resolver.credit(fx.idA, 100);
@@ -356,6 +401,16 @@ public class TradeGameTests {
         helper.succeed();
     }
 
+    private static boolean hasSpecies(com.pixelmonmod.pixelmon.api.storage.PlayerPartyStorage party, String species) {
+        for (int i = 0; i < 6; i++) {
+            var pokemon = party.get(new com.pixelmonmod.pixelmon.api.storage.StoragePosition(-1, i));
+            if (pokemon != null && species.equalsIgnoreCase(pokemon.getSpecies().getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static int count(FakePlayer player, String itemId) {
         int total = 0;
         for (ItemStack stack : player.getInventory().items) {
@@ -400,15 +455,25 @@ public class TradeGameTests {
             return create(level, feePercent);
         }
 
+        static Fixture createWithPokemon(ServerLevel level) {
+            return create(level, 0, true,
+                    UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa3"),
+                    UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb4"));
+        }
+
         static Fixture create(ServerLevel level, int feePercent) {
-            FakePlayer a = FakePlayerFactory.get(level, new GameProfile(
-                    UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1"), "tradeA"));
-            FakePlayer b = FakePlayerFactory.get(level, new GameProfile(
-                    UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2"), "tradeB"));
+            return create(level, feePercent, false,
+                    UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1"),
+                    UUID.fromString("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbb2"));
+        }
+
+        static Fixture create(ServerLevel level, int feePercent, boolean realPokemon, UUID idA, UUID idB) {
+            FakePlayer a = FakePlayerFactory.get(level, new GameProfile(idA, "tradeA"));
+            FakePlayer b = FakePlayerFactory.get(level, new GameProfile(idB, "tradeB"));
             a.getInventory().clearContent();
             b.getInventory().clearContent();
             MutableClock clock = new MutableClock(1_000_000L);
-            GameResolver resolver = new GameResolver(level, a, b);
+            GameResolver resolver = new GameResolver(level, a, b, realPokemon);
             TradeGameTestSupport.Repo repo = new TradeGameTestSupport.Repo();
             var feePolicy = feePercent > 0
                     ? new PkmPercentageFeePolicy(resolver.wallet(), repo, feePercent * 100, 0, 0)
@@ -469,8 +534,14 @@ public class TradeGameTests {
         private final Map<UUID, FakePlayer> players = new HashMap<>();
         private final ServerLevel level;
         private final Map<UUID, Long> balances = new HashMap<>();
+        private final boolean realPokemon;
 
         GameResolver(ServerLevel level, FakePlayer a, FakePlayer b) {
+            this(level, a, b, false);
+        }
+
+        GameResolver(ServerLevel level, FakePlayer a, FakePlayer b, boolean realPokemon) {
+            this.realPokemon = realPokemon;
             this.level = level;
             players.put(a.getUUID(), a);
             players.put(b.getUUID(), b);
@@ -532,6 +603,10 @@ public class TradeGameTests {
 
         @Override
         public PokemonStoragePort pokemonStorage(UUID playerId) {
+            FakePlayer player = players.get(playerId);
+            if (realPokemon && player != null) {
+                return com.pokeemc.trade.asset.MinecraftPokemonStoragePort.of(player);
+            }
             return TradeGameTestSupport.emptyPokemon();
         }
     }
