@@ -48,8 +48,28 @@ class TradeClientStateTest {
         state.onSnapshot(snapshot(4L));
         state.onSnapshot(snapshot(3L)); // 旧包
         assertEquals(4L, state.snapshot().orElseThrow().revision());
-        state.onSnapshot(snapshot(4L)); // 相等不覆盖
+        state.onSnapshot(snapshot(4L)); // 内容相同的相等包不覆盖
         assertEquals(4L, state.snapshot().orElseThrow().revision());
+        assertEquals(TradeStatus.OPEN, state.snapshot().orElseThrow().status());
+    }
+
+    @Test
+    void sameRevisionConfirmAndLockStillUpdateUi() {
+        state.onSnapshot(snapshot(4L));
+        TradeSnapshotPacket locked = new TradeSnapshotPacket(
+                TRADE, 4L, TradeStatus.LOCKED,
+                new TradeSnapshotPacket.PlayerSummary(SELF, "self"),
+                new TradeSnapshotPacket.PlayerSummary(OTHER, "other"),
+                TradeSnapshotPacket.OfferSummary.empty(), TradeSnapshotPacket.OfferSummary.empty(),
+                true, true, 1_000L, 4_000L,
+                TradeCapability.BUSY, TradeCapability.BUSY,
+                new DeliveryPreference(DeliveryPreference.ItemDestination.AUTO,
+                        DeliveryPreference.PokemonDestination.AUTO),
+                null);
+        state.onSnapshot(locked);
+        assertEquals(TradeStatus.LOCKED, state.snapshot().orElseThrow().status());
+        assertTrue(state.snapshot().orElseThrow().selfConfirmed());
+        assertTrue(state.snapshot().orElseThrow().otherConfirmed());
     }
 
     @Test

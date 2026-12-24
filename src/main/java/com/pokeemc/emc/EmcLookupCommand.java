@@ -28,7 +28,12 @@ public final class EmcLookupCommand {
                         .then(Commands.literal("emc")
                                 .executes(ctx -> lookupHeld(ctx.getSource()))
                                 .then(Commands.literal("party")
-                                        .executes(ctx -> lookupParty(ctx.getSource())))));
+                                        .executes(ctx -> lookupParty(ctx.getSource())))
+                                .then(Commands.literal("sellparty")
+                                        .then(Commands.argument("slot",
+                                                        com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 6))
+                                                .executes(ctx -> sellParty(ctx.getSource(),
+                                                        com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "slot")))))));
     }
 
     private static int lookupHeld(CommandSourceStack source) {
@@ -113,6 +118,68 @@ public final class EmcLookupCommand {
         int partyCount = counted;
         source.sendSuccess(() -> Component.translatable(
                 "command.poketrade.emc.party_total", partyCount, partyTotal), false);
+        return 1;
+    }
+
+    private static int sellParty(CommandSourceStack source, int slot1Based) {
+        ServerPlayer player;
+        try {
+            player = source.getPlayerOrException();
+        } catch (Exception e) {
+            source.sendFailure(Component.translatable("command.poketrade.emc.player_only"));
+            return 0;
+        }
+        if (!net.neoforged.fml.ModList.get().isLoaded("pixelmon")) {
+            source.sendFailure(Component.translatable("command.poketrade.emc.party_unavailable"));
+            return 0;
+        }
+        var party = com.pixelmonmod.pixelmon.api.storage.StorageProxy.getPartyNow(player);
+        int slot = slot1Based - 1;
+        var pokemon = party.get(new com.pixelmonmod.pixelmon.api.storage.StoragePosition(-1, slot));
+        if (pokemon == null) {
+            source.sendFailure(Component.translatable("command.poketrade.emc.sell_empty", slot1Based));
+            return 0;
+        }
+        if (pokemon.isUntradeable()
+                || PokemonEmcPolicy.protectedSpecies(pokemon.isLegendary(), pokemon.isMythical(), pokemon.isUltraBeast())) {
+            source.sendFailure(Component.translatable("command.poketrade.emc.sell_protected",
+                    pokemon.getSpecies().getName()));
+            return 0;
+        }
+        int usable = 0;
+        for (int i = 0; i < 6; i++) {
+            var other = party.get(new com.pixelmonmod.pixelmon.api.storage.StoragePosition(-1, i));
+            if (other != null && !other.isUntradeable()) {
+                usable++;
+            }
+        }
+        if (usable <= 1) {
+            source.sendFailure(Component.translatable("command.poketrade.emc.sell_last"));
+            return 0;
+        }
+        long value = PokemonEmc.valueOf(pokemon.getPokemonLevel(), pokemon.isShiny());
+        long day = player.level().getDayTime() / 24_000L;
+        var tag = player.getPersistentData();
+        if (tag.getLong("pokeemc_emc_day") != day) {
+            tag.putLong("pokeemc_emc_day", day);
+            tag.putLong("pokeemc_emc_sold", 0L);
+        }
+        long already = tag.getLong("pokeemc_emc_sold");
+        long cap = com.pokeemc.config.PokeTradeConfig.pokemonSellDailyCap();
+        if (!PokemonEmcPolicy.withinDailyCap(already, value, cap)) {
+            source.sendFailure(Component.translatable("command.poketrade.emc.sell_cap", cap));
+            return 0;
+        }
+        String name = pokemon.getSpecies().getName();
+        party.set(new com.pixelmonmod.pixelmon.api.storage.StoragePosition(-1, slot), null);
+        if (!com.pokeemc.economy.PixelmonWallet.add(player, value)) {
+            party.set(new com.pixelmonmod.pixelmon.api.storage.StoragePosition(-1, slot), pokemon);
+            source.sendFailure(Component.translatable("command.poketrade.emc.sell_wallet"));
+            return 0;
+        }
+        tag.putLong("pokeemc_emc_sold", already + value);
+        source.sendSuccess(() -> Component.translatable(
+                "command.poketrade.emc.sell_ok", name, value, cap - already - value), false);
         return 1;
     }
 }

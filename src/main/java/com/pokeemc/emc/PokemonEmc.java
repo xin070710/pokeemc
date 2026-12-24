@@ -1,8 +1,9 @@
 package com.pokeemc.emc;
 
 /**
- * 宝可梦本体的 EMC 估价（只展示，不自动兑换）。
+ * 宝可梦本体的 EMC 估价。
  * 公式刻意保守，避免“抓了就卖”压过正常生存：基础 128，每级 +24，闪光 +512。
+ * 真正兑换还要经过 {@link PokemonEmcPolicy}：传说保护与每日上限。
  */
 public final class PokemonEmc {
 

@@ -98,6 +98,25 @@ class TradeConcurrencyTest {
     }
 
     @Test
+    void cancelDuringLockBeatsLaterCommit() {
+        resolver.inventory(A).set(0, snapshot("minecraft:diamond", 4));
+        resolver.inventory(B).set(0, snapshot("minecraft:emerald", 3));
+        TradeId id = openTrade();
+        long rev = service.offerItem(A, id, 1, 0, 4).revision();
+        rev = service.offerItem(B, id, rev, 0, 3).revision();
+        service.confirm(A, id, rev);
+        service.confirm(B, id, rev);
+        assertEquals(TradeStatus.LOCKED, repo.getTrade(id).orElseThrow().status());
+
+        assertTrue(service.cancel(A, id, rev).success());
+        clock.advance(PlayerTrade.LOCK_DURATION_MILLIS + 1);
+        assertEquals(TradeError.TRADE_NOT_FOUND, service.commit(id).error());
+        assertTrue(resolver.inventory(A).hasItem("minecraft:diamond", 4));
+        assertTrue(resolver.inventory(B).hasItem("minecraft:emerald", 3));
+        assertNoDuplicateAssets();
+    }
+
+    @Test
     void staleRevisionConfirmRejected() {
         resolver.wallet().add(A, 100);
         TradeId id = openTrade();

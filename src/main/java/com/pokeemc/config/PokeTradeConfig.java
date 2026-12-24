@@ -116,6 +116,8 @@ public final class PokeTradeConfig {
     public static final ModConfigSpec.IntValue TRADE_FEE_PERCENT;
     /** 凝聚器允许设定的目标物品最高 EMC；超过则拒绝，避免开局直接凝聚大师球。 */
     public static final ModConfigSpec.LongValue CONDENSER_MAX_TARGET_VALUE;
+    /** 每名玩家每天用宝可梦兑换 EMC 的上限。 */
+    public static final ModConfigSpec.LongValue POKEMON_SELL_DAILY_CAP;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -198,6 +200,12 @@ public final class PokeTradeConfig {
         CONDENSER_MAX_TARGET_VALUE = builder
                 .comment("凝聚器目标物品最高 EMC。默认 100000，挡住大师球等终局物品", "默认: 100000")
                 .defineInRange("maxTargetValue", 100_000L, 1L, Long.MAX_VALUE / 4);
+        builder.pop();
+
+        builder.push("pokemonEmc");
+        POKEMON_SELL_DAILY_CAP = builder
+                .comment("每名玩家每天出售宝可梦可获得的 EMC 上限", "默认: 5000")
+                .defineInRange("dailyCap", 5_000L, 0L, Long.MAX_VALUE / 4);
         builder.pop();
 
         SPEC = builder.build();
@@ -318,6 +326,10 @@ public final class PokeTradeConfig {
     /** 凝聚器目标最高 EMC；配置未加载时回退 100000。 */
     public static long condenserMaxTargetValue() {
         return SPEC.isLoaded() ? CONDENSER_MAX_TARGET_VALUE.get() : 100_000L;
+    }
+
+    public static long pokemonSellDailyCap() {
+        return SPEC.isLoaded() ? POKEMON_SELL_DAILY_CAP.get() : 5_000L;
     }
 
     /** [CHANGED] 会话 #10：Shift 直接贩卖归属键。客户端 spec 未加载（服务端/GameTest/JUnit）

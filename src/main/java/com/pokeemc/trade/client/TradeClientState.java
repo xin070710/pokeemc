@@ -34,10 +34,19 @@ public class TradeClientState {
     private List<InboxLine> inboxLines = List.of();
     private final Map<PageKey, TradeAssetPagePacket> assetPages = new LinkedHashMap<>();
 
-    /** 处理新快照；旧 revision（或相等）不覆盖新值 */
+    /**
+     * 处理新快照。更旧的 revision 丢弃。
+     * 确认与锁定不会推进 revision，因此同一 revision 但状态/确认位变化的快照必须覆盖，
+     * 否则双端界面会停在“已报价、未确认”。
+     */
     public void onSnapshot(TradeSnapshotPacket p) {
-        if (snapshot != null && p.revision() <= snapshot.revision()) {
-            return;
+        if (snapshot != null) {
+            if (p.revision() < snapshot.revision()) {
+                return;
+            }
+            if (p.revision() == snapshot.revision() && p.equals(snapshot)) {
+                return;
+            }
         }
         snapshot = p;
         selfPlayerId = p.selfPlayer().playerId();

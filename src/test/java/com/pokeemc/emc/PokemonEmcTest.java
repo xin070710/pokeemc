@@ -22,4 +22,14 @@ class PokemonEmcTest {
         assertEquals(PokemonEmc.valueOf(1, false), PokemonEmc.valueOf(0, false));
         assertEquals(PokemonEmc.valueOf(100, false), PokemonEmc.valueOf(255, false));
     }
+
+    @Test
+    void legendaryAndDailyCapAreEnforced() {
+        assertTrue(PokemonEmcPolicy.protectedSpecies(true, false, false));
+        assertTrue(PokemonEmcPolicy.protectedSpecies(false, true, false));
+        assertTrue(PokemonEmcPolicy.protectedSpecies(false, false, true));
+        assertTrue(!PokemonEmcPolicy.protectedSpecies(false, false, false));
+        assertTrue(PokemonEmcPolicy.withinDailyCap(1000, 500, 5000));
+        assertTrue(!PokemonEmcPolicy.withinDailyCap(4800, 500, 5000));
+    }
 }

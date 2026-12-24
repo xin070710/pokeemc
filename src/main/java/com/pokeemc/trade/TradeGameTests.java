@@ -133,6 +133,39 @@ public class TradeGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public static void feeHundredPercentAndInsufficientFee(GameTestHelper helper) {
+        Fixture rich = Fixture.createWithFee(helper.getLevel(), 100);
+        rich.resolver.credit(rich.idA, 100);
+        rich.resolver.credit(rich.idB, 100);
+        TradeId id = rich.open();
+        long rev = rich.service.offerPkm(rich.idA, id, 1, 20).revision();
+        rev = rich.service.offerPkm(rich.idB, id, rev, 20).revision();
+        rich.service.confirm(rich.idA, id, rev);
+        rich.service.confirm(rich.idB, id, rev);
+        rich.clock.advance(PlayerTrade.LOCK_DURATION_MILLIS + 1);
+        rich.recovery.tick();
+        helper.assertTrue(rich.repo.getTrade(id).isEmpty(), "100% fee trade must commit");
+        helper.assertTrue(rich.resolver.balance(rich.idA) == 80, "A pays 20 fee on 20 PKM");
+        helper.assertTrue(rich.resolver.balance(rich.idB) == 80, "B pays 20 fee on 20 PKM");
+
+        Fixture poor = Fixture.createWithFee(helper.getLevel(), 5);
+        poor.resolver.credit(poor.idA, 30);
+        poor.resolver.credit(poor.idB, 100);
+        TradeId poorId = poor.open();
+        long poorRev = poor.service.offerPkm(poor.idA, poorId, 1, 30).revision();
+        poorRev = poor.service.offerPkm(poor.idB, poorId, poorRev, 30).revision();
+        poor.service.confirm(poor.idA, poorId, poorRev);
+        poor.service.confirm(poor.idB, poorId, poorRev);
+        poor.clock.advance(PlayerTrade.LOCK_DURATION_MILLIS + 1);
+        poor.recovery.tick();
+        helper.assertTrue(poor.repo.getTrade(poorId).orElseThrow().status() == TradeStatus.OPEN,
+                "insufficient fee must unlock to OPEN");
+        helper.assertTrue(poor.resolver.balance(poor.idA) == 0, "A escrow remains, fee not taken");
+        helper.assertTrue(poor.resolver.balance(poor.idB) == 70, "B escrow remains, fee not taken");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
     public static void cancelRefundsPkmWithoutChargingFee(GameTestHelper helper) {
         Fixture fx = Fixture.createWithFee(helper.getLevel(), 5);
         fx.resolver.credit(fx.idA, 100);
@@ -165,6 +198,28 @@ public class TradeGameTests {
         fx.service.claim(fx.idA);
         helper.assertTrue(count(fx.a, "minecraft:diamond") == 2, "relogin claim restores diamonds");
         helper.assertTrue(fx.service.pendingInbox(fx.idA).isEmpty(), "inbox empty after claim");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public static void restartRecoversLockedTradeWithoutDuplication(GameTestHelper helper) {
+        Fixture fx = Fixture.create(helper.getLevel());
+        fx.a.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 2));
+        fx.b.getInventory().setItem(0, new ItemStack(Items.EMERALD, 2));
+        TradeId id = fx.open();
+        long rev = fx.service.offerItem(fx.idA, id, 1, 0, 2).revision();
+        rev = fx.service.offerItem(fx.idB, id, rev, 0, 2).revision();
+        fx.service.confirm(fx.idA, id, rev);
+        fx.service.confirm(fx.idB, id, rev);
+        helper.assertTrue(fx.repo.getTrade(id).orElseThrow().status() == TradeStatus.LOCKED, "must lock");
+
+        fx.clock.advance(PlayerTrade.LOCK_DURATION_MILLIS + 1);
+        fx.recovery.recoverAll();
+        helper.assertTrue(fx.repo.getTrade(id).isEmpty(), "restart recovery must commit expired lock");
+        helper.assertTrue(count(fx.b, "minecraft:diamond") == 2, "B receives diamonds once");
+        helper.assertTrue(count(fx.a, "minecraft:emerald") == 2, "A receives emeralds once");
+        fx.recovery.recoverAll();
+        helper.assertTrue(count(fx.b, "minecraft:diamond") == 2, "second recovery must not duplicate");
         helper.succeed();
     }
 
