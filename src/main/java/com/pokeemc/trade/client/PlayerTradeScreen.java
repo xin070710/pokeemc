@@ -13,6 +13,7 @@ import com.pokeemc.trade.network.OfferPokemonPacket;
 import com.pokeemc.trade.network.RemoveOfferAssetPacket;
 import com.pokeemc.trade.network.RequestTradeAssetPagePacket;
 import com.pokeemc.trade.network.RequestTradeDirectoryPacket;
+import com.pokeemc.trade.network.RequestTradeInboxPacket;
 import com.pokeemc.trade.network.SetDeliveryPreferencePacket;
 import com.pokeemc.trade.network.TradeAssetPagePacket;
 import com.pokeemc.trade.network.TradeDirectoryPacket;
@@ -43,7 +44,7 @@ import java.util.UUID;
  */
 public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> {
 
-    public enum View { DIRECTORY, WORKSPACE, OWN_ASSETS }
+    public enum View { DIRECTORY, WORKSPACE, OWN_ASSETS, INBOX }
 
     private final TradeClientState state = TradeClientState.INSTANCE;
 
@@ -69,6 +70,8 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
     private Button prefToggleButton;
     private Button pkmAdd10kButton;
     private Button pkmAdd100kButton;
+    private Button inboxButton;
+    private Button inboxClaimButton;
 
     private TradeDirectoryPacket lastDirectory;
     private TradeSnapshotPacket lastSnapshot;
@@ -77,8 +80,8 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
 
     public PlayerTradeScreen(PlayerTradeMenu menu, Inventory inv, Component title) {
         super(menu, inv, title);
-        imageWidth = 320;
-        imageHeight = 220;
+        imageWidth = TradeScreenLayout.WIDTH;
+        imageHeight = TradeScreenLayout.HEIGHT;
     }
 
     @Override
@@ -100,13 +103,16 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
                         b -> openView(View.OWN_ASSETS, AssetPageKind.ITEMS, 0))
                 .bounds(x + imageWidth - 96, y + 6, 80, 16).build();
         confirmButton = Button.builder(Component.literal("确认交易"), b -> sendConfirm())
-                .bounds(x + imageWidth - 96, y + imageHeight - 40, 80, 18).build();
+                .bounds(x + TradeScreenLayout.CONFIRM_X, y + TradeScreenLayout.BUTTON_Y,
+                        TradeScreenLayout.CONFIRM_W, TradeScreenLayout.BUTTON_H).build();
         cancelButton = Button.builder(Component.literal("取消交易"), b -> sendCancel())
-                .bounds(x + 16, y + imageHeight - 40, 72, 18).build();
+                .bounds(x + TradeScreenLayout.CANCEL_X, y + TradeScreenLayout.BUTTON_Y,
+                        TradeScreenLayout.CANCEL_W, TradeScreenLayout.BUTTON_H).build();
         backButton = Button.builder(Component.literal("← 返回"), b -> goBack())
                 .bounds(x + 8, y + imageHeight - 22, 60, 14).build();
         prefToggleButton = Button.builder(Component.literal("交付方式"), b -> togglePreference())
-                .bounds(x + 96, y + imageHeight - 40, 80, 18).build();
+                .bounds(x + TradeScreenLayout.PREF_X, y + TradeScreenLayout.BUTTON_Y,
+                        TradeScreenLayout.PREF_W, TradeScreenLayout.BUTTON_H).build();
 
         directoryPrevButton = Button.builder(Component.literal("◀"), b -> {
             if (directoryPage > 0) { directoryPage--; requestDirectory(); }
@@ -134,10 +140,16 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
                 .bounds(x + imageWidth - 120, y + imageHeight - 42, 54, 16).build();
         pkmAdd100kButton = Button.builder(Component.literal("+100000"), b -> addPkm(100_000L))
                 .bounds(x + imageWidth - 62, y + imageHeight - 42, 54, 16).build();
+        inboxButton = Button.builder(Component.literal("收件箱"), b -> openInbox())
+                .bounds(x + imageWidth - 180, y + 6, 72, 16).build();
+        inboxClaimButton = Button.builder(Component.literal("领取全部"), b -> sendInboxClaim())
+                .bounds(x + TradeScreenLayout.CLAIM_X, y + TradeScreenLayout.BUTTON_Y,
+                        TradeScreenLayout.CLAIM_W, TradeScreenLayout.BUTTON_H).build();
 
         for (Button b : List.of(assetsButton, confirmButton, cancelButton, backButton, prefToggleButton,
                 directoryPrevButton, directoryNextButton, assetsPrevButton, assetsNextButton,
-                itemsTab, pkmTab, partyTab, pcTab, pkmAdd10kButton, pkmAdd100kButton)) {
+                itemsTab, pkmTab, partyTab, pcTab, pkmAdd10kButton, pkmAdd100kButton,
+                inboxButton, inboxClaimButton)) {
             addRenderableWidget(b);
         }
 
@@ -147,6 +159,7 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
         } else {
             openView(View.DIRECTORY, AssetPageKind.ITEMS, 0);
             requestDirectory();
+            requestInbox();
         }
     }
 
@@ -161,6 +174,7 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
             case DIRECTORY -> renderDirectory(g, mx, my);
             case WORKSPACE -> renderWorkspace(g, mx, my);
             case OWN_ASSETS -> renderOwnAssets(g, mx, my);
+            case INBOX -> renderInbox(g, mx, my);
         }
         renderTooltip(g, mx, my);
     }
@@ -219,12 +233,35 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
         }
         g.drawString(font, "第 " + (d.page() + 1) + " 页 / 共 " + d.total() + " 人",
                 leftPos + 16, topPos + imageHeight - 22, 0x808080);
+        int pending = state.inboxLines().size();
+        if (pending > 0) {
+            g.drawString(font, "收件箱未领取 " + pending + " 条", leftPos + 120, topPos + imageHeight - 22, 0xFFD27A);
+        }
+    }
+
+    private void renderInbox(GuiGraphics g, int mx, int my) {
+        g.drawString(font, "交易收件箱", leftPos + 16, topPos + 8, 0xFFFFFF);
+        var lines = state.inboxLines();
+        if (lines.isEmpty()) {
+            g.drawString(font, "没有待领取的物品、宝可元或宝可梦", leftPos + 16, topPos + 40, 0x808080);
+            return;
+        }
+        int y = topPos + 32;
+        for (var line : lines) {
+            g.drawString(font, line.label() + "  [" + line.state() + "]", leftPos + 16, y, 0xE0E0E0);
+            y += 12;
+            if (y > topPos + imageHeight - 52) {
+                break;
+            }
+        }
     }
 
     private void renderWorkspace(GuiGraphics g, int mx, int my) {
         var snapOpt = state.snapshot();
         if (snapOpt.isEmpty()) {
-            g.drawString(font, "（交易已结束）", leftPos + 16, topPos + 52, 0x808080);
+            g.drawString(font, TradeScreenModel.closeTitle(state.lastCloseReason()), leftPos + 16, topPos + 40, 0xFFFFFF);
+            g.drawString(font, "若物品或宝可梦未到账，请执行 /poketrade trade claim", leftPos + 16, topPos + 56, 0xE0E0E0);
+            g.drawString(font, "也可重新打开本界面查看在线玩家目录", leftPos + 16, topPos + 70, 0x808080);
             return;
         }
         TradeSnapshotPacket s = snapOpt.get();
@@ -280,9 +317,15 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
         // 交付偏好（本地化短名）
         String pref = destLabel(s.selfDeliveryPreference().itemDestination()) + " / "
                 + pokemonDestLabel(s.selfDeliveryPreference().pokemonDestination());
-        g.drawString(font, "交付: " + pref, leftPos + 16, topPos + imageHeight - 56, 0xAAAAAA);
+        g.drawString(font, "交付: " + pref, leftPos + TradeScreenLayout.TEXT_X, topPos + TradeScreenLayout.DELIVERY_Y, 0xAAAAAA);
         if (s.lockDeadlineEpochMillis() > 0) {
-            g.drawString(font, "锁定提交中…", leftPos + 16, topPos + imageHeight - 42, 0xFFCC66);
+            long seconds = TradeScreenModel.lockSecondsLeft(s, System.currentTimeMillis());
+            g.drawString(font, "锁定提交中，剩余 " + seconds + " 秒",
+                    leftPos + TradeScreenLayout.TEXT_X, topPos + TradeScreenLayout.STATUS_Y, 0xFFCC66);
+        }
+        String fee = TradeScreenModel.feeLine(s);
+        if (!fee.isEmpty()) {
+            g.drawString(font, fee, leftPos + TradeScreenLayout.TEXT_X, topPos + TradeScreenLayout.FEE_Y, 0xFFD27A);
         }
     }
 
@@ -554,6 +597,25 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
         if (v == View.OWN_ASSETS) {
             requestAssetPage();
         }
+        if (v == View.INBOX || v == View.DIRECTORY) {
+            requestInbox();
+        }
+    }
+
+    private void openInbox() {
+        openView(View.INBOX, assetKind, 0);
+    }
+
+    private void requestInbox() {
+        PacketDistributor.sendToServer(new RequestTradeInboxPacket(UUID.randomUUID()));
+    }
+
+    private void sendInboxClaim() {
+        var player = net.minecraft.client.Minecraft.getInstance().player;
+        if (player != null) {
+            player.connection.sendCommand("poketrade trade claim");
+        }
+        requestInbox();
     }
 
     private void openAssets(AssetPageKind kind) {
@@ -567,6 +629,8 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
     private void goBack() {
         if (view == View.OWN_ASSETS) {
             openView(View.WORKSPACE, assetKind, 0);
+        } else if (view == View.INBOX) {
+            openView(View.DIRECTORY, assetKind, 0);
         } else if (view == View.WORKSPACE) {
             this.onClose();
         } else {
@@ -581,7 +645,10 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
         assetsButton.visible = view == View.WORKSPACE;
         confirmButton.visible = view == View.WORKSPACE;
         cancelButton.visible = view == View.WORKSPACE;
-        backButton.visible = view == View.WORKSPACE || view == View.OWN_ASSETS;
+        backButton.visible = view == View.WORKSPACE || view == View.OWN_ASSETS || view == View.INBOX;
+        inboxButton.visible = view == View.DIRECTORY;
+        inboxClaimButton.visible = view == View.INBOX;
+        inboxClaimButton.active = TradeScreenModel.inboxClaimEnabled(state.inboxLines().size());
         prefToggleButton.visible = view == View.WORKSPACE;
         directoryPrevButton.visible = view == View.DIRECTORY;
         directoryNextButton.visible = view == View.DIRECTORY;
@@ -593,10 +660,13 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
         pcTab.visible = view == View.OWN_ASSETS;
         pkmAdd10kButton.visible = view == View.OWN_ASSETS && assetKind == AssetPageKind.PKM;
         pkmAdd100kButton.visible = view == View.OWN_ASSETS && assetKind == AssetPageKind.PKM;
-        confirmButton.active = state.snapshot()
-                .map(s -> s.status() == com.pokeemc.trade.model.TradeStatus.OPEN
-                        || s.status() == com.pokeemc.trade.model.TradeStatus.LOCKED)
-                .orElse(false);
+        confirmButton.active = TradeScreenModel.confirmEnabled(state.snapshot().orElse(null));
+        cancelButton.active = TradeScreenModel.cancelEnabled(state.snapshot().orElse(null));
+        boolean offerOpen = TradeScreenModel.offerEnabled(state.snapshot().orElse(null));
+        assetsButton.active = offerOpen;
+        prefToggleButton.active = TradeScreenModel.preferenceEnabled(state.snapshot().orElse(null));
+        pkmAdd10kButton.active = offerOpen;
+        pkmAdd100kButton.active = offerOpen;
     }
 
     // ------------------------------------------------------------------ 工具

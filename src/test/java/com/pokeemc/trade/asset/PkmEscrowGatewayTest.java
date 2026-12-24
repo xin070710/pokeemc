@@ -127,18 +127,35 @@ class PkmEscrowGatewayTest {
     }
 
     @Test
-    void pendingOperationRequiresAdmin() {
+    void pendingOperationRequiresAdminWhenWalletNotIdempotent() {
         FakeLedger ledger = new FakeLedger();
-        // 预先写入 PENDING（模拟崩溃遗留：借记是否已应用未知）
         ledger.record(OperationEntry.record(
                 "op-debit", PkmEscrowGateway.OP_DEBIT, TRADE_ID,
                 UUID.randomUUID(), OWNER, 30, "escrow-debit", NOW));
         FakeWalletPort port = new FakeWalletPort();
-        port.add(OWNER, 100);
+        FakeAccount account = port.add(OWNER, 100);
+        account.idempotent = false;
 
         var out = PkmEscrowGateway.escrow(port, ledger, TRADE_ID, OWNER, 30, "op-debit", NOW);
         assertFalse(out.ok());
         assertEquals(TradeError.REQUIRES_ADMIN, out.error());
+        assertEquals(100, account.balance);
+    }
+
+    @Test
+    void pendingOperationRetriesWhenWalletIsIdempotent() {
+        FakeLedger ledger = new FakeLedger();
+        UUID assetId = UUID.randomUUID();
+        ledger.record(OperationEntry.record(
+                "op-debit", PkmEscrowGateway.OP_DEBIT, TRADE_ID,
+                assetId, OWNER, 30, "escrow-debit", NOW));
+        FakeWalletPort port = new FakeWalletPort();
+        FakeAccount account = port.add(OWNER, 100);
+
+        var out = PkmEscrowGateway.escrow(port, ledger, TRADE_ID, OWNER, 30, "op-debit", NOW);
+        assertTrue(out.ok());
+        assertEquals(70, account.balance);
+        assertEquals(OperationState.APPLIED, ledger.get("op-debit").orElseThrow().state());
     }
 
     @Test

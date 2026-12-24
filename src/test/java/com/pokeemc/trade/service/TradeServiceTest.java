@@ -701,6 +701,11 @@ class TradeServiceTest {
         }
 
         @Override
+        public java.util.Optional<TradeReceipt> getReceipt(java.util.UUID tradeId) {
+            return receipts.stream().filter(r -> r.tradeId().equals(tradeId)).findFirst();
+        }
+
+        @Override
         public List<PlayerTrade> activeTrades() {
             return new ArrayList<>(trades.values());
         }

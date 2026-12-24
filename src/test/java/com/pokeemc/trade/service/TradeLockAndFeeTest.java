@@ -126,6 +126,22 @@ class TradeLockAndFeeTest {
     // ------------------------------------------------------------------ 手续费回退
 
     @Test
+    void cancelAfterPkmOfferRefundsWithoutFee() {
+        resolver.wallet().add(A, 100);
+        resolver.wallet().add(B, 200);
+        TradeId id = openTrade();
+        long rev = service.offerPkm(A, id, 1, 30).revision();
+        service.offerPkm(B, id, rev, 50);
+        long cancelRev = repo.getTrade(id).orElseThrow().revision();
+        assertTrue(service.cancel(A, id, cancelRev).success());
+        service.claim(A);
+        service.claim(B);
+        assertEquals(100, resolver.wallet().find(A).orElseThrow().balance());
+        assertEquals(200, resolver.wallet().find(B).orElseThrow().balance());
+        assertTrue(repo.getTrade(id).isEmpty());
+    }
+
+    @Test
     void commitWithInsufficientFeeBalanceReturnsToOpen() {
         resolver.wallet().add(A, 30);  // 报价 30 后余额 0，无力支付 2 手续费
         resolver.wallet().add(B, 100);

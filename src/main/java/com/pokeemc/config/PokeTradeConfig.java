@@ -114,6 +114,12 @@ public final class PokeTradeConfig {
      * 记录警告并继续使用零手续费，待钱包幂等支持落地后启用。
      */
     public static final ModConfigSpec.IntValue TRADE_FEE_PERCENT;
+    /** 凝聚器允许设定的目标物品最高 EMC；超过则拒绝，避免开局直接凝聚大师球。 */
+    public static final ModConfigSpec.LongValue CONDENSER_MAX_TARGET_VALUE;
+    /** 每名玩家每天用宝可梦兑换 EMC 的上限。 */
+    public static final ModConfigSpec.LongValue POKEMON_SELL_DAILY_CAP;
+    /** 单笔出售宝可梦可获得的 EMC 上限。 */
+    public static final ModConfigSpec.LongValue POKEMON_SELL_PER_SALE_CAP;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -188,8 +194,23 @@ public final class PokeTradeConfig {
                 .comment("交易过期扫描间隔（tick）", "默认: 20（约 1 秒）")
                 .defineInRange("sweepIntervalTicks", 20, 1, 6000);
         TRADE_FEE_PERCENT = builder
-                .comment("PKM 百分比手续费（%）。预留项：当前生产钱包不支持幂等，>0 时仅记录警告并继续零手续费", "默认: 0")
+                .comment("PKM 百分比手续费（%）。0=关闭。钱包已用幂等账本包装，>0 时按百分比收取", "默认: 0")
                 .defineInRange("feePercent", 0, 0, 100);
+        builder.pop();
+
+        builder.push("condenser");
+        CONDENSER_MAX_TARGET_VALUE = builder
+                .comment("凝聚器目标物品最高 EMC。默认 50000，挡住大师球等终局物品", "默认: 50000")
+                .defineInRange("maxTargetValue", 50_000L, 1L, Long.MAX_VALUE / 4);
+        builder.pop();
+
+        builder.push("pokemonEmc");
+        POKEMON_SELL_DAILY_CAP = builder
+                .comment("每名玩家每天出售宝可梦可获得的 EMC 上限", "默认: 5000")
+                .defineInRange("dailyCap", 5_000L, 0L, Long.MAX_VALUE / 4);
+        POKEMON_SELL_PER_SALE_CAP = builder
+                .comment("单笔出售宝可梦可获得的 EMC 上限", "默认: 3000")
+                .defineInRange("perSaleCap", 3_000L, 0L, Long.MAX_VALUE / 4);
         builder.pop();
 
         SPEC = builder.build();
@@ -305,6 +326,19 @@ public final class PokeTradeConfig {
     /** PKM 百分比手续费（%），未加载时回退默认 0。 */
     public static int feePercent() {
         return SPEC.isLoaded() ? TRADE_FEE_PERCENT.get() : 0;
+    }
+
+    /** 凝聚器目标最高 EMC；配置未加载时回退 50000。 */
+    public static long condenserMaxTargetValue() {
+        return SPEC.isLoaded() ? CONDENSER_MAX_TARGET_VALUE.get() : 50_000L;
+    }
+
+    public static long pokemonSellDailyCap() {
+        return SPEC.isLoaded() ? POKEMON_SELL_DAILY_CAP.get() : 5_000L;
+    }
+
+    public static long pokemonSellPerSaleCap() {
+        return SPEC.isLoaded() ? POKEMON_SELL_PER_SALE_CAP.get() : 3_000L;
     }
 
     /** [CHANGED] 会话 #10：Shift 直接贩卖归属键。客户端 spec 未加载（服务端/GameTest/JUnit）

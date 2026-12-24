@@ -67,7 +67,9 @@ neoForge {
 // task.getLogger()）。build/test 等其余任务仍正常享受配置缓存。
 tasks.named('runGameTestServer') {
     def modsDir = new File(projectDir, 'run-gametest/mods')
-    def pixelmonJar = new File(projectDir, '../pixelmon.jar')
+    def localPixelmon = new File(projectDir, 'libs/pixelmon.jar')
+    def siblingPixelmon = new File(projectDir, '../pixelmon.jar')
+    def pixelmonJar = localPixelmon.exists() ? localPixelmon : siblingPixelmon
     def target = new File(modsDir, 'pixelmon.jar')
     doFirst {
         modsDir.mkdirs()
@@ -89,24 +91,33 @@ allprojects {
     }
 }
 
-// maven.neoforged.net is unreachable from this network (Java TLS Connection reset),
-// so ModDevGradle's injected repositories are re-pointed at a local caching proxy
-// (nf-proxy.ps1) that downloads via curl and caches to D:\nf-mirror-cache.
-def localProxy = 'http://127.0.0.1:18080'
-afterEvaluate {
-    repositories.withType(MavenArtifactRepository).configureEach { repo ->
-        switch (repo.name) {
-            case 'NeoForged Releases':
-                repo.setUrl(localProxy + '/releases')
-                repo.allowInsecureProtocol = true
-                break
-            case 'Mojang Meta':
-                repo.setUrl(localProxy + '/mojang-meta')
-                repo.allowInsecureProtocol = true
-                break
+// Optional local Maven proxy for networks that cannot reach maven.neoforged.net.
+// Enable with: ./gradlew build -Pokeemc.localMavenProxy=http://127.0.0.1:18080
+def localProxy = findProperty('pokeemc.localMavenProxy')
+if (localProxy) {
+    afterEvaluate {
+        repositories.withType(MavenArtifactRepository).configureEach { repo ->
+            switch (repo.name) {
+                case 'NeoForged Releases':
+                    repo.setUrl(localProxy + '/releases')
+                    repo.allowInsecureProtocol = true
+                    break
+                case 'Mojang Meta':
+                    repo.setUrl(localProxy + '/mojang-meta')
+                    repo.allowInsecureProtocol = true
+                    break
+            }
         }
     }
 }
+
+def pixelmonCompileJar = {
+    def local = file('libs/pixelmon.jar')
+    if (local.exists()) {
+        return local
+    }
+    return file('../pixelmon.jar')
+}()
 
 dependencies {
     // implementation 提供编译 classpath；jarJar 把 api jar 嵌入 mod 产物；
@@ -114,7 +125,7 @@ dependencies {
     implementation project(':poketrade-api')
     jarJar(project(':poketrade-api'))
     additionalRuntimeClasspath project(':poketrade-api')
-    compileOnly files('../pixelmon.jar')
+    compileOnly files(pixelmonCompileJar)
     testImplementation platform('org.junit:junit-bom:5.11.4')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testImplementation project(':poketrade-api-testkit')

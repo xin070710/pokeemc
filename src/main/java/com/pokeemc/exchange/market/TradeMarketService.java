@@ -159,6 +159,11 @@ public final class TradeMarketService implements MarketTradeService {
             if (q == null || !q.buyAvailable()) {
                 return TradeResult.UNKNOWN_ITEM;
             }
+            // 学习模式：没卖过的物品不能买。目录隐藏不够，买入包必须同样拒绝。
+            if (PokeTradeConfig.exchangeMode() == PokeTradeConfig.ExchangeMode.LEARNING
+                    && !SalesHistory.hasSold(playerId, line.itemId())) {
+                return TradeResult.UNKNOWN_ITEM;
+            }
             Item item = itemOf(line.itemId());
             if (item == null) {
                 return TradeResult.UNKNOWN_ITEM;

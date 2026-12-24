@@ -72,6 +72,9 @@ public final class TradeCommand {
                                 // /poketrade trade claim —— 领取收件箱
                                 .then(Commands.literal("claim")
                                         .executes(ctx -> cmdClaim(ctx.getSource())))
+                                // /poketrade trade inbox —— 查看未领取条目数
+                                .then(Commands.literal("inbox")
+                                        .executes(ctx -> cmdInbox(ctx.getSource())))
                                 // /poketrade trade pref <itemDest> <pkmDest>
                                 //   itemDest: auto|inventory|inbox
                                 //   pkmDest : auto|party|pc|inbox
@@ -124,6 +127,10 @@ public final class TradeCommand {
                                         .then(Commands.literal("cancel")
                                                 .then(Commands.argument("player", StringArgumentType.word())
                                                         .executes(ctx -> cmdAdminCancel(ctx.getSource(),
+                                                                StringArgumentType.getString(ctx, "player")))))
+                                        .then(Commands.literal("recover")
+                                                .then(Commands.argument("player", StringArgumentType.word())
+                                                        .executes(ctx -> cmdAdminRecover(ctx.getSource(),
                                                                 StringArgumentType.getString(ctx, "player"))))))));
     }
 
@@ -192,11 +199,29 @@ public final class TradeCommand {
         return withPlayerAndService(source, (player, svc) -> {
             TradeResult result = svc.claim(player.getUUID());
             if (result.success()) {
-                sendOk(source, "command.poketrade.trade.claim.ok");
+                int left = svc.pendingInboxCount(player.getUUID());
+                if (left > 0) {
+                    source.sendSuccess(() -> Component.translatable(
+                            "command.poketrade.trade.claim.partial", left), false);
+                } else {
+                    sendOk(source, "command.poketrade.trade.claim.ok");
+                }
                 return 1;
             }
             sendFailKey(source, result.error().translationKey());
             return 0;
+        });
+    }
+
+    private static int cmdInbox(CommandSourceStack source) {
+        return withPlayerAndService(source, (player, svc) -> {
+            var lines = svc.pendingInbox(player.getUUID());
+            source.sendSuccess(() -> Component.translatable(
+                    "command.poketrade.trade.inbox", lines.size()), false);
+            for (var line : lines) {
+                source.sendSuccess(() -> Component.literal("- " + line.label() + " [" + line.state() + "]"), false);
+            }
+            return 1;
         });
     }
 
@@ -299,6 +324,25 @@ public final class TradeCommand {
             }
             sendFailKey(source, result.error().translationKey());
             return 0;
+        });
+    }
+
+    private static int cmdAdminRecover(CommandSourceStack source, String targetName) {
+        return withPlayerAndService(source, (player, svc) -> {
+            ServerPlayer target = player.getServer().getPlayerList().getPlayerByName(targetName);
+            if (target == null) {
+                sendFailKey(source, TradeError.TARGET_OFFLINE.translationKey());
+                return 0;
+            }
+            Optional<TradeSnapshot> snap = svc.snapshot(target.getUUID());
+            if (snap.isPresent()) {
+                svc.recover(snap.get().tradeId());
+            }
+            svc.claim(target.getUUID());
+            int left = svc.pendingInboxCount(target.getUUID());
+            source.sendSuccess(() -> Component.translatable(
+                    "command.poketrade.trade.admin.recover", targetName, left), true);
+            return 1;
         });
     }
 

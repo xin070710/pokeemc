@@ -21,6 +21,8 @@ Thumbs.db
 
 # 大型第三方 jar（pixelmon.jar 等由外部管理，不入库）
 *.jar
+!gradle/wrapper/gradle-wrapper.jar
+libs/*.jar
 
 # 临时
 *.tmp

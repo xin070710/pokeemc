@@ -1,6 +1,8 @@
 package com.pokeemc.trade.client;
 
 import com.pokeemc.trade.network.TradeAssetPagePacket;
+import com.pokeemc.trade.network.TradeInboxPacket;
+import com.pokeemc.trade.network.TradeClosedPacket;
 import com.pokeemc.trade.network.TradeDirectoryPacket;
 import com.pokeemc.trade.network.TradeResultPacket;
 import com.pokeemc.trade.network.TradeSnapshotPacket;
@@ -32,11 +34,28 @@ public final class TradePacketClientHandler {
         context.enqueueWork(() -> TradeClientState.INSTANCE.onSnapshot(packet));
     }
 
+    public static void onClosed(TradeClosedPacket packet, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            TradeClientState.INSTANCE.onClosed(packet.tradeId(), packet.reason());
+            var minecraft = net.minecraft.client.Minecraft.getInstance();
+            if (minecraft.player != null) {
+                minecraft.player.displayClientMessage(
+                        net.minecraft.network.chat.Component.translatable(
+                                TradeScreenModel.closeHintKey(packet.reason())),
+                        false);
+            }
+        });
+    }
+
     public static void onDirectory(TradeDirectoryPacket packet, IPayloadContext context) {
         context.enqueueWork(() -> TradeClientState.INSTANCE.onDirectory(packet));
     }
 
     public static void onAssetPage(TradeAssetPagePacket packet, IPayloadContext context) {
         context.enqueueWork(() -> TradeClientState.INSTANCE.onAssetPage(packet));
+    }
+
+    public static void onInbox(TradeInboxPacket packet, IPayloadContext context) {
+        context.enqueueWork(() -> TradeClientState.INSTANCE.onInbox(packet));
     }
 }

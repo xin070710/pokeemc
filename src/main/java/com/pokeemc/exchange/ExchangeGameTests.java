@@ -170,11 +170,27 @@ public class ExchangeGameTests {
         ServerPlayer p = player(helper);
         MemoryWallet wallet = new MemoryWallet();
         wallet.add(p, 10_000L);
+        com.pokeemc.exchange.history.SalesHistory.record(p.getUUID(), STICK);
         TradeResult r = new TradeMarketService(testPrices(), wallet).buyBatch(
                 p, List.of(new CartLine(STICK, 1)), "buy-test-" + System.nanoTime());
         check(helper, r == TradeResult.SUCCESS, "买入应成功，实际 " + r);
         check(helper, wallet.getBalance(p) == 10_000L - 2_000L, "买入后钱包应扣 2000");
         check(helper, hasInInventory(p, "minecraft:stick"), "背包应获得 stick");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public void learningModeRejectsUnsoldBuy(GameTestHelper helper) {
+        // 独立 UUID，避免共享 FakePlayer 被前面的买入测试写入出售历史
+        ServerPlayer p = FakePlayerFactory.get(helper.getLevel(), new com.mojang.authlib.GameProfile(
+                UUID.fromString("cccccccc-cccc-cccc-cccc-cccccccccccc"), "learnBuy"));
+        p.getInventory().clearContent();
+        MemoryWallet wallet = new MemoryWallet();
+        wallet.add(p, 10_000L);
+        TradeResult r = new TradeMarketService(testPrices(), wallet).buyBatch(
+                p, List.of(new CartLine(STICK, 1)), "learn-buy-" + System.nanoTime());
+        check(helper, r == TradeResult.UNKNOWN_ITEM, "学习模式未出售过的物品必须拒绝买入，实际 " + r);
+        check(helper, wallet.getBalance(p) == 10_000L, "拒绝买入后钱包不应扣款");
         helper.succeed();
     }
 
@@ -215,6 +231,7 @@ public class ExchangeGameTests {
         ServerPlayer p = player(helper);
         MemoryWallet wallet = new MemoryWallet();
         wallet.add(p, 5_000_000L);
+        com.pokeemc.exchange.history.SalesHistory.record(p.getUUID(), DIAMOND);
         TradeResult r = new TradeMarketService(testPrices(), wallet).buyBatch(
                 p, List.of(new CartLine(DIAMOND, 1)), "mb-buy-" + System.nanoTime());
         check(helper, r == TradeResult.SUCCESS, "覆盖价买入应成功，实际 " + r);
@@ -266,6 +283,41 @@ public class ExchangeGameTests {
         helper.succeed();
     }
 
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public void learningModeRejectsUnsoldCondenserTarget(GameTestHelper helper) {
+        ServerPlayer p = FakePlayerFactory.get(helper.getLevel(), new com.mojang.authlib.GameProfile(
+                UUID.randomUUID(), "learnCondenser"));
+        helper.setBlock(new net.minecraft.core.BlockPos(2, 1, 1),
+                com.pokeemc.registry.ModBlocks.CONDENSER.get().defaultBlockState());
+        var be = helper.getLevel().getBlockEntity(helper.absolutePos(new net.minecraft.core.BlockPos(2, 1, 1)));
+        check(helper, be instanceof com.pokeemc.blockentity.CondenserBlockEntity, "凝聚器方块实体应存在");
+        var condenser = (com.pokeemc.blockentity.CondenserBlockEntity) be;
+        var menu = new com.pokeemc.menu.CondenserMenu(1, p.getInventory(), condenser);
+        menu.setTarget(stackOf("minecraft:stick", 1));
+        check(helper, condenser.getTarget().isEmpty(), "学习模式未出售过的物品不能设为凝聚器目标");
+        com.pokeemc.exchange.history.SalesHistory.record(p.getUUID(), STICK);
+        menu.setTarget(stackOf("minecraft:stick", 1));
+        if (PKMManager.getPkm(stackOf("minecraft:stick", 1)) > 0) {
+            check(helper, !condenser.getTarget().isEmpty(), "出售过的物品在有 PKM 值时应能设为目标");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public void learningModeRejectsUnsoldTransmutation(GameTestHelper helper) {
+        ServerPlayer p = FakePlayerFactory.get(helper.getLevel(), new com.mojang.authlib.GameProfile(
+                UUID.fromString("dddddddd-dddd-dddd-dddd-dddddddddddd"), "learnTable"));
+        helper.setBlock(new net.minecraft.core.BlockPos(1, 1, 1),
+                com.pokeemc.registry.ModBlocks.TRANSMUTATION_TABLE.get().defaultBlockState());
+        var be = helper.getLevel().getBlockEntity(helper.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1)));
+        check(helper, be instanceof com.pokeemc.blockentity.TransmutationTableBlockEntity, "转化桌方块实体应存在");
+        var menu = new com.pokeemc.menu.TransmutationTableMenu(
+                1, p.getInventory(), (com.pokeemc.blockentity.TransmutationTableBlockEntity) be);
+        TradeResult r = menu.purchase(stackOf("minecraft:stick", 1), 1);
+        check(helper, r == TradeResult.UNKNOWN_ITEM, "学习模式未出售过的物品不能从转化桌兑换，实际 " + r);
+        helper.succeed();
+    }
+
     /**
      * 会话 #14 回归：买入球种感知键必须还原 POKE_BALL 组件（BuyMarketService.buyBatch
      * 交付改经 PokeballIdentity.decode）——买入大师球到手是大师球，不降级成精灵球。
@@ -279,6 +331,7 @@ public class ExchangeGameTests {
         Map<TradeItemId, OfficialPriceParser.DoublePrice> official = new HashMap<>();
         Map<TradeItemId, PriceOverrides.OverridePrice> overrides = new HashMap<>();
         overrides.put(masterBall, new PriceOverrides.OverridePrice(5_000_000L, 5_000_000L));
+        com.pokeemc.exchange.history.SalesHistory.record(p.getUUID(), masterBall);
         TradeResult r = new TradeMarketService(new ExchangePriceService(official, overrides), wallet)
                 .buyBatch(p, List.of(new CartLine(masterBall, 1)), "mb-var-buy-" + System.nanoTime());
         check(helper, r == TradeResult.SUCCESS, "球种感知键买入应成功，实际 " + r);

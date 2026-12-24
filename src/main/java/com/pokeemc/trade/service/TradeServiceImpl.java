@@ -484,6 +484,43 @@ public final class TradeServiceImpl implements TradeService {
         }
     }
 
+    @Override
+    public TradeResult onDisconnect(UUID playerId) {
+        threadChecker.check();
+        Optional<PlayerTrade> opt = repo.findTradeOf(playerId);
+        if (opt.isEmpty()) {
+            return TradeResult.ok(null, 0);
+        }
+        PlayerTrade trade = opt.get();
+        if (trade.status().cancellable()) {
+            return cancelInternal(trade, now());
+        }
+        if (trade.status() == TradeStatus.CANCELLING || trade.status().committingOrLater()) {
+            return recover(trade.tradeId());
+        }
+        return TradeResult.ok(trade.tradeId(), trade.revision());
+    }
+
+    @Override
+    public TradeResult advance(TradeId tradeId) {
+        threadChecker.check();
+        Optional<PlayerTrade> opt = repo.getTrade(tradeId);
+        if (opt.isEmpty()) {
+            return TradeResult.fail(tradeId, TradeError.TRADE_NOT_FOUND);
+        }
+        PlayerTrade trade = opt.get();
+        long now = now();
+        boolean participantOffline = !resolver.isOnline(trade.leftPlayerId())
+                || !resolver.isOnline(trade.rightPlayerId());
+        if (trade.status().cancellable() && (participantOffline || trade.expired(now))) {
+            return cancelInternal(trade, now);
+        }
+        if (trade.status() == TradeStatus.LOCKED && participantOffline) {
+            return cancelInternal(trade, now);
+        }
+        return recover(tradeId);
+    }
+
     /** LOCKED 到期后的重新校验：双方在线 + quote 未失效；失败回 OPEN 并持久化 */
     private CommitPrep revalidateLocked(PlayerTrade trade, long now) {
         TradeId tradeId = trade.tradeId();
@@ -582,6 +619,39 @@ public final class TradeServiceImpl implements TradeService {
             }
         }
         return TradeResult.ok(null, 0);
+    }
+
+    @Override
+    public int pendingInboxCount(UUID playerId) {
+        threadChecker.check();
+        int pending = 0;
+        for (InboxEntry entry : repo.inboxOf(playerId)) {
+            if (entry.state() != InboxEntry.InboxState.DELIVERED) {
+                pending++;
+            }
+        }
+        return pending;
+    }
+
+    @Override
+    public java.util.List<InboxLine> pendingInbox(UUID playerId) {
+        threadChecker.check();
+        java.util.List<InboxLine> lines = new java.util.ArrayList<>();
+        for (InboxEntry entry : repo.inboxOf(playerId)) {
+            if (entry.state() != InboxEntry.InboxState.DELIVERED) {
+                lines.add(InboxLabels.lineOf(entry));
+            }
+        }
+        return java.util.List.copyOf(lines);
+    }
+
+    @Override
+    public byte closeReason(UUID tradeId) {
+        threadChecker.check();
+        if (tradeId != null && repo.getReceipt(tradeId).isPresent()) {
+            return com.pokeemc.trade.network.TradeClosedPacket.REASON_COMPLETED;
+        }
+        return com.pokeemc.trade.network.TradeClosedPacket.REASON_CANCELLED;
     }
 
     @Override
@@ -757,7 +827,7 @@ public final class TradeServiceImpl implements TradeService {
                 repo.updateTrade(tradeId, t -> trade);
             }
             return result;
-        } catch (IllegalArgumentException ex) {
+        } catch (IllegalArgumentException | IllegalStateException ex) {
             // 状态机非法迁移等：不持久化，返回稳定错误
             return TradeResult.fail(tradeId, TradeError.INVALID_STATE);
         }

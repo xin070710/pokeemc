@@ -108,6 +108,70 @@ class TradePersistenceRecoveryTest {
     }
 
     @Test
+    void feeTradeRestartDoesNotDoubleCharge() {
+        PkmPercentageFeePolicy fee = new PkmPercentageFeePolicy(resolver.wallet(), repo, 500, 0, 0);
+        TradeServiceImpl feeService = new TradeServiceImpl(repo, resolver, itemPort(), pkmPort(), pokemonPort(),
+                fee, ThreadChecker.always(), clock, TradeCapabilityService.basic(resolver, repo));
+        resolver.wallet().add(A, 100);
+        resolver.wallet().add(B, 200);
+        TradeId id = feeService.invite(A, B).tradeId();
+        feeService.accept(B, id, 0);
+        long rev = feeService.offerPkm(A, id, 1, 30).revision();
+        rev = feeService.offerPkm(B, id, rev, 50).revision();
+        feeService.confirm(A, id, rev);
+        feeService.confirm(B, id, rev);
+        clock.advance(PlayerTrade.LOCK_DURATION_MILLIS + 1);
+
+        Restarted r = restartWithFee(NOW + PlayerTrade.LOCK_DURATION_MILLIS + 1);
+        r.recovery().recoverAll();
+        r.recovery().recoverAll();
+
+        assertTrue(r.repo().getTrade(id).isEmpty());
+        assertEquals(118, resolver.wallet().find(A).orElseThrow().balance());
+        assertEquals(177, resolver.wallet().find(B).orElseThrow().balance());
+    }
+
+    @Test
+    void openEscrowSurvivesRestartWithoutReturningEarly() {
+        resolver.inventory(A).set(0, snapshot("minecraft:diamond", 4));
+        TradeId id = service.invite(A, B).tradeId();
+        service.accept(B, id, 0);
+        service.offerItem(A, id, 1, 0, 4);
+
+        Restarted r = restart(NOW);
+        r.recovery().recoverAll();
+
+        assertEquals(TradeStatus.OPEN, r.repo().getTrade(id).orElseThrow().status());
+        assertTrue(!resolver.inventory(A).hasItem("minecraft:diamond", 1));
+        assertNoDuplicateAssets(r.repo());
+    }
+
+    @Test
+    void pendingInboxSurvivesRestartAndClaimsOnce() {
+        resolver.inventory(A).set(0, snapshot("minecraft:diamond", 3));
+        TradeId id = service.invite(A, B).tradeId();
+        service.accept(B, id, 0);
+        service.offerItem(A, id, 1, 0, 3);
+        for (int slot = 0; slot < resolver.inventory(A).size(); slot++) {
+            resolver.inventory(A).set(slot, snapshot("minecraft:stone", 64));
+        }
+        service.cancel(A, id, 2);
+        assertTrue(service.pendingInboxCount(A) > 0);
+
+        Restarted r = restart(NOW);
+        r.recovery().recoverAll();
+        assertTrue(r.recovery().service().pendingInboxCount(A) > 0);
+        for (int slot = 0; slot < resolver.inventory(A).size(); slot++) {
+            resolver.inventory(A).set(slot, ItemSnapshot.empty());
+        }
+        r.recovery().service().claim(A);
+        r.recovery().service().claim(A);
+        assertEquals(0, r.recovery().service().pendingInboxCount(A));
+        assertTrue(resolver.inventory(A).hasItem("minecraft:diamond", 3));
+        assertTrue(!resolver.inventory(A).hasItem("minecraft:diamond", 4));
+    }
+
+    @Test
     void lockedExpiredOfflineUnlocksAfterRestart() {
         TradeId id = lockedTradeWithItems();
         clock.advance(PlayerTrade.LOCK_DURATION_MILLIS + 1);
@@ -165,6 +229,19 @@ class TradePersistenceRecoveryTest {
         TradeServiceTest.FakeClock clock2 = new TradeServiceTest.FakeClock(newNow);
         TradeServiceImpl service2 = new TradeServiceImpl(repo2, resolver, itemPort(), pkmPort(), pokemonPort(),
                 new NoFeePolicy(), ThreadChecker.always(), clock2,
+                TradeCapabilityService.basic(resolver, repo2));
+        TradeRecoveryService recovery2 = new TradeRecoveryService(service2, repo2, clock2, ThreadChecker.always());
+        return new Restarted(loaded, repo2, recovery2);
+    }
+
+    private Restarted restartWithFee(long newNow) {
+        CompoundTag saved = TradeNbtCodec.encodeAll(data);
+        TradeSavedData loaded = TradeSavedData.load(saved, null);
+        SavedDataTradeRepository repo2 = new SavedDataTradeRepository(loaded);
+        TradeServiceTest.FakeClock clock2 = new TradeServiceTest.FakeClock(newNow);
+        PkmPercentageFeePolicy fee = new PkmPercentageFeePolicy(resolver.wallet(), repo2, 500, 0, 0);
+        TradeServiceImpl service2 = new TradeServiceImpl(repo2, resolver, itemPort(), pkmPort(), pokemonPort(),
+                fee, ThreadChecker.always(), clock2,
                 TradeCapabilityService.basic(resolver, repo2));
         TradeRecoveryService recovery2 = new TradeRecoveryService(service2, repo2, clock2, ThreadChecker.always());
         return new Restarted(loaded, repo2, recovery2);

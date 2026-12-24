@@ -243,6 +243,16 @@ class TradeRecoveryServiceTest {
     // ------------------------------------------------------------------ 过期 INVITED / OPEN
 
     @Test
+    void recoverExpiredInviteCancelsWithoutAssets() {
+        TradeId id = service.invite(A, B).tradeId();
+        clock.advance(PlayerTrade.INVITE_TIMEOUT_MILLIS + 1);
+
+        assertTrue(recovery.service().recover(id).success());
+        assertTrue(repo.getTrade(id).isEmpty());
+        assertEquals(TradeError.TRADE_NOT_FOUND, service.accept(B, id, 0).error());
+    }
+
+    @Test
     void recoverExpiredOpenCancelsAndReturns() {
         TradeId id = lockedTradeWithItems();
         forceStatus(id, TradeStatus.OPEN);

@@ -50,6 +50,9 @@ public class TradeSavedData extends SavedData {
     private final LinkedHashMap<String, OperationEntry> operations = new LinkedHashMap<>();
     /** 玩家收货偏好（持久化，OPEN 状态下可随时修改） */
     private final Map<UUID, DeliveryPreference> preferences = new HashMap<>();
+    /** 已成功应用到钱包后端的幂等键（包装 Pixelmon 账户用） */
+    private final Set<String> walletOps = new HashSet<>();
+    public static final int MAX_WALLET_OPS = 20_000;
     /** 玩家 -> 活动交易（索引） */
     private final Map<UUID, Set<TradeId>> playerIndex = new HashMap<>();
     /** 宝可梦 UUID -> 托管中的交易（索引） */
@@ -101,6 +104,33 @@ public class TradeSavedData extends SavedData {
 
     public Map<UUID, DeliveryPreference> preferencesView() {
         return Collections.unmodifiableMap(preferences);
+    }
+
+    public Set<String> walletOpsView() {
+        return Collections.unmodifiableSet(walletOps);
+    }
+
+    public boolean walletOpApplied(String operationId) {
+        return operationId != null && walletOps.contains(operationId);
+    }
+
+    public void markWalletOp(String operationId) {
+        if (operationId == null || operationId.isBlank()) {
+            return;
+        }
+        if (walletOps.size() >= MAX_WALLET_OPS && !walletOps.contains(operationId)) {
+            LOGGER.warn("PokeEMC: wallet op log is full; refusing to record {}", operationId);
+            return;
+        }
+        if (walletOps.add(operationId)) {
+            setDirty();
+        }
+    }
+
+    public void restoreWalletOp(String operationId) {
+        if (operationId != null && !operationId.isBlank()) {
+            walletOps.add(operationId);
+        }
     }
 
     // ---------------------------------------------------------------- 活动交易

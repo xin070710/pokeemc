@@ -11,11 +11,13 @@ import com.pokeemc.trade.asset.PlayerInventoryStore;
 import com.pokeemc.trade.asset.PokemonEscrowGateway;
 import com.pokeemc.trade.asset.PokemonLocation;
 import com.pokeemc.trade.asset.PokemonStoragePort;
+import com.pokeemc.trade.asset.IdempotentWalletPort;
 import com.pokeemc.trade.asset.WalletPort;
 import com.pokeemc.trade.model.DeliveryPreference;
 import com.pokeemc.trade.model.ItemAsset;
 import com.pokeemc.trade.model.PkmAsset;
 import com.pokeemc.trade.model.PokemonAsset;
+import com.pokeemc.trade.persistence.SavedDataWalletOpLog;
 import com.pokeemc.trade.persistence.TradeSavedData;
 import com.pokeemc.thirdparty.ThirdPartyServices;
 import net.minecraft.server.MinecraftServer;
@@ -40,13 +42,15 @@ public final class TradeProduction {
         TradeSavedData savedData = overworld.getDataStorage()
                 .computeIfAbsent(TradeSavedData.factory(), TradeSavedData.DATA_NAME);
         SavedDataTradeRepository repo = new SavedDataTradeRepository(savedData);
-        ServerPlayerStorageResolver resolver = new ServerPlayerStorageResolver(
-                ThirdPartyServices.walletBridge().walletPort());
+        WalletPort wallet = IdempotentWalletPort.wrap(
+                ThirdPartyServices.walletBridge().walletPort(),
+                new SavedDataWalletOpLog(savedData));
+        ServerPlayerStorageResolver resolver = new ServerPlayerStorageResolver(wallet);
         ThreadChecker checker = new MinecraftServerThreadChecker();
         Clock clock = Clock.systemUTC();
         TradeCapabilityService capability = new TradeCapabilityServiceImpl(
                 resolver, repo, new ConfigTradeCapabilitySettings());
-        TradeFeePolicy feePolicy = feePolicy();
+        TradeFeePolicy feePolicy = feePolicy(wallet, repo);
         TradeService service = new TradeServiceImpl(repo, resolver,
                 itemEscrow(), pkmEscrow(), pokemonEscrow(),
                 feePolicy, checker, clock, capability);
@@ -57,17 +61,19 @@ public final class TradeProduction {
     }
 
     /**
-     * 手续费策略：默认零手续费（{@link NoFeePolicy}）。配置 {@code trade.feePercent}
-     * 为预留项——当前生产钱包（Pixelmon）不支持幂等操作，大于 0 时仅记录警告
-     * 并继续零手续费，避免结算重入导致重复扣费。
+     * 手续费策略：默认零手续费。{@code trade.feePercent > 0} 时启用百分比手续费。
+     * 生产钱包经 {@link IdempotentWalletPort} 包装后可按 operation id 重试，
+     * 不会因为结算重入而重复扣费。
      */
-    private static TradeFeePolicy feePolicy() {
-        if (PokeTradeConfig.feePercent() > 0) {
-            PokeEMC.LOGGER.warn(
-                    "PokeTrade: trade.feePercent > 0 is reserved; production wallet "
-                            + "(Pixelmon) has no idempotent ops, fee stays disabled");
+    private static TradeFeePolicy feePolicy(WalletPort wallet,
+                                            com.pokeemc.trade.asset.OperationLedger ledger) {
+        int percent = PokeTradeConfig.feePercent();
+        if (percent <= 0) {
+            return new NoFeePolicy();
         }
-        return new NoFeePolicy();
+        int basisPoints = Math.min(10_000, percent * 100);
+        PokeEMC.LOGGER.info("PokeTrade: enabling PKM trade fee at {}%", percent);
+        return new PkmPercentageFeePolicy(wallet, ledger, basisPoints, 0, 0);
     }
 
     private static ItemEscrowPort itemEscrow() {

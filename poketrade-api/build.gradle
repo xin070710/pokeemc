@@ -21,9 +21,7 @@ tasks.named('test', Test) {
 
 tasks.named('javadoc', Javadoc) {
     // 公共 API 参考：doclint 关闭（部分中文文档含 markdown 风格符号）
-    // gradle.properties 强制 Gradle 以 GBK 写 javadoc.options（中文路径 + sun.jnu.encoding=GBK），
-    // 因此 javadoc 进程必须用 GBK 读参数文件；源码本身为 UTF-8，经 -encoding 显式指定。
-    options.jFlags('-Dfile.encoding=GBK')
+    options.jFlags('-Dfile.encoding=UTF-8')
     options.encoding = 'UTF-8'
     options.docEncoding = 'UTF-8'
     options.charSet = 'UTF-8'

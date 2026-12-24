@@ -9,6 +9,7 @@ import com.pokeemc.exchange.price.ExchangeConfigLoader;
 import com.pokeemc.exchange.price.ExchangePriceService;
 import com.pokeemc.exchange.price.OfficialPriceLoader;
 import com.pokeemc.exchange.price.PriceOverrides;
+import com.pokeemc.emc.EmcLookupCommand;
 import com.pokeemc.emc.PKMManager;
 import com.pokeemc.emc.PkmDataLoader;
 import com.pokeemc.emc.PkmRecipeCalculator;
@@ -25,6 +26,8 @@ import com.pokeemc.exchange.command.ExchangeModeCommand;
 import com.pokeemc.thirdparty.CapabilityCommand;
 import com.pokeemc.thirdparty.ThirdPartyServices;
 import com.pokeemc.trade.command.TradeCommand;
+import com.pokeemc.trade.model.PlayerTrade;
+import com.pokeemc.trade.network.TradeNetworkHandlers;
 import com.pokeemc.trade.service.TradeProduction;
 import com.pokeemc.trade.service.TradeRuntime;
 import net.neoforged.api.distmarker.Dist;
@@ -40,9 +43,13 @@ import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddReloadListenerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import org.slf4j.Logger;
 import com.mojang.logging.LogUtils;
+
+import java.util.List;
+import java.util.UUID;
 
 @Mod(PokeEMC.MODID)
 public class PokeEMC {
@@ -106,9 +113,14 @@ public class PokeEMC {
         // [NEW] 会话 #21-H：交易所目录模式切换（/poketrade exchange mode <learning|full>）
         NeoForge.EVENT_BUS.addListener(ExchangeModeCommand::register);
 
-        // Task 7 交易崩溃恢复：启动恢复 + 登录交付 + 定时过期扫描（实例由 Task 11 注入）
+        // Round 1：手持物品 EMC/PKM 估价
+        NeoForge.EVENT_BUS.addListener(EmcLookupCommand::register);
+
+        // Task 7 交易崩溃恢复：启动恢复 + 登录交付 + 掉线取消 + 定时调度（实例由 Task 11 注入）
         NeoForge.EVENT_BUS.addListener(this::onPlayerLoggedIn);
+        NeoForge.EVENT_BUS.addListener(this::onPlayerLoggedOut);
         NeoForge.EVENT_BUS.addListener(this::onServerTickTradeSweep);
+        NeoForge.EVENT_BUS.addListener(this::onServerStoppingTradeFlush);
 
         // Task 11 自动化守卫：mod bus HIGHEST 接管内置容器 capability，
         // 游戏 tick 冲刷自动化审计聚合计数
@@ -173,11 +185,56 @@ public class PokeEMC {
     /** 玩家登录：延后一 tick 尝试交付收件箱（交易恢复） */
     private void onPlayerLoggedIn(final PlayerEvent.PlayerLoggedInEvent event) {
         var player = event.getEntity();
-        player.getServer().execute(() ->
-                TradeRuntime.deliverOnLogin(player.getUUID()));
+        player.getServer().execute(() -> {
+            TradeRuntime.deliverOnLogin(player.getUUID());
+            var service = TradeRuntime.service();
+            if (service != null
+                    && player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
+                    && service.pendingInboxCount(player.getUUID()) > 0) {
+                serverPlayer.displayClientMessage(
+                        net.minecraft.network.chat.Component.translatable(
+                                "poketrade.trade.login.inbox_hint",
+                                service.pendingInboxCount(player.getUUID())),
+                        false);
+            }
+        });
     }
 
-    /** 服务端 tick：按配置间隔扫描一次过期交易（内部按批处理限流） */
+    /**
+     * 玩家掉线：未提交交易立即取消，托管资产进入原主收件箱；
+     * 已提交交易只向前恢复。随后同步仍在线的对手客户端。
+     */
+    private void onPlayerLoggedOut(final PlayerEvent.PlayerLoggedOutEvent event) {
+        var player = event.getEntity();
+        var server = player.getServer();
+        if (server == null) {
+            return;
+        }
+        UUID playerId = player.getUUID();
+        server.execute(() -> {
+            var service = TradeRuntime.service();
+            UUID counterpart = null;
+            UUID tradeId = null;
+            if (service != null) {
+                var snap = service.snapshot(playerId);
+                if (snap.isPresent()) {
+                    counterpart = snap.get().otherPlayerId();
+                    tradeId = snap.get().tradeId().value();
+                }
+            }
+            TradeRuntime.onDisconnect(playerId);
+            if (counterpart != null) {
+                TradeNetworkHandlers.syncPlayer(server, counterpart, tradeId);
+            }
+        });
+    }
+
+    /** 关服前推进活动交易，避免到期锁定停在未提交状态。 */
+    private void onServerStoppingTradeFlush(final ServerStoppingEvent event) {
+        TradeRuntime.flushOnShutdown();
+    }
+
+    /** 服务端 tick：按配置间隔推进锁定提交、进行中交易与过期/掉线取消 */
     private void onServerTickTradeSweep(final ServerTickEvent.Post event) {
         int interval = tradeSweepIntervalTicks();
         if (interval <= 0) {
@@ -185,7 +242,15 @@ public class PokeEMC {
         }
         if (++tradeSweepTicks >= interval) {
             tradeSweepTicks = 0;
-            TradeRuntime.sweepExpired();
+            List<PlayerTrade> before = TradeRuntime.activeTrades();
+            TradeRuntime.tick();
+            for (PlayerTrade trade : before) {
+                TradeNetworkHandlers.syncParticipants(
+                        event.getServer(),
+                        trade.leftPlayerId(),
+                        trade.rightPlayerId(),
+                        trade.tradeId().value());
+            }
         }
     }
 }

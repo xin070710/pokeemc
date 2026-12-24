@@ -48,8 +48,47 @@ class TradeClientStateTest {
         state.onSnapshot(snapshot(4L));
         state.onSnapshot(snapshot(3L)); // 旧包
         assertEquals(4L, state.snapshot().orElseThrow().revision());
-        state.onSnapshot(snapshot(4L)); // 相等不覆盖
+        state.onSnapshot(snapshot(4L)); // 内容相同的相等包不覆盖
         assertEquals(4L, state.snapshot().orElseThrow().revision());
+        assertEquals(TradeStatus.OPEN, state.snapshot().orElseThrow().status());
+    }
+
+    @Test
+    void sameRevisionConfirmAndLockStillUpdateUi() {
+        state.onSnapshot(snapshot(4L));
+        TradeSnapshotPacket locked = new TradeSnapshotPacket(
+                TRADE, 4L, TradeStatus.LOCKED,
+                new TradeSnapshotPacket.PlayerSummary(SELF, "self"),
+                new TradeSnapshotPacket.PlayerSummary(OTHER, "other"),
+                TradeSnapshotPacket.OfferSummary.empty(), TradeSnapshotPacket.OfferSummary.empty(),
+                true, true, 1_000L, 4_000L,
+                TradeCapability.BUSY, TradeCapability.BUSY,
+                new DeliveryPreference(DeliveryPreference.ItemDestination.AUTO,
+                        DeliveryPreference.PokemonDestination.AUTO),
+                null);
+        state.onSnapshot(locked);
+        assertEquals(TradeStatus.LOCKED, state.snapshot().orElseThrow().status());
+        assertTrue(state.snapshot().orElseThrow().selfConfirmed());
+        assertTrue(state.snapshot().orElseThrow().otherConfirmed());
+    }
+
+    @Test
+    void delayedOpenSnapshotDoesNotUnlockLockedTrade() {
+        state.onSnapshot(snapshot(4L));
+        TradeSnapshotPacket locked = new TradeSnapshotPacket(
+                TRADE, 4L, TradeStatus.LOCKED,
+                new TradeSnapshotPacket.PlayerSummary(SELF, "self"),
+                new TradeSnapshotPacket.PlayerSummary(OTHER, "other"),
+                TradeSnapshotPacket.OfferSummary.empty(), TradeSnapshotPacket.OfferSummary.empty(),
+                true, true, 1_000L, 4_000L,
+                TradeCapability.BUSY, TradeCapability.BUSY,
+                new DeliveryPreference(DeliveryPreference.ItemDestination.AUTO,
+                        DeliveryPreference.PokemonDestination.AUTO),
+                null);
+        state.onSnapshot(locked);
+        state.onSnapshot(snapshot(4L));
+        assertEquals(TradeStatus.LOCKED, state.snapshot().orElseThrow().status());
+        assertTrue(state.snapshot().orElseThrow().selfConfirmed());
     }
 
     @Test
@@ -82,6 +121,19 @@ class TradeClientStateTest {
         assertEquals(1, state.directory().orElseThrow().entries().size());
         state.onDirectory(new TradeDirectoryPacket(UUID.randomUUID(), List.of(), 0, 0, 20));
         assertTrue(state.directory().orElseThrow().entries().isEmpty());
+    }
+
+    @Test
+    void closedPacketClearsMatchingTradeOnly() {
+        state.onSnapshot(snapshot(3L));
+        state.onClosed(UUID.fromString("cccccccc-cccc-cccc-cccc-cccccccccccc"));
+        assertTrue(state.hasActiveTrade());
+        state.onClosed(TRADE);
+        assertTrue(state.snapshot().isEmpty());
+        assertFalse(state.hasActiveTrade());
+        assertTrue(state.hasCloseHint());
+        assertTrue(state.consumeCloseHint());
+        assertFalse(state.hasCloseHint());
     }
 
     @Test

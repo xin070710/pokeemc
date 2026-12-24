@@ -52,15 +52,40 @@ public interface TradeService {
     /** 领取收件箱：按冻结偏好交付本人待领取条目，并推进交易到终态 */
     TradeResult claim(UUID playerId);
 
+    /** 尚未成功交付的收件箱条目数（PENDING / FAILED） */
+    int pendingInboxCount(UUID playerId);
+
+    /** 本人未领取收件箱的可见列表（不含完整 NBT） */
+    java.util.List<InboxLine> pendingInbox(UUID playerId);
+
     /** 玩家当前交易快照（无交易返回 empty） */
     Optional<TradeSnapshot> snapshot(UUID playerId);
+
+    /** 已结束交易的关闭原因：有成交回执为完成，否则为取消。 */
+    byte closeReason(UUID tradeId);
 
     /**
      * 崩溃恢复（Task 7）：按持久化状态推进单个非终态交易
      * （COMMITTING 完成所有权切换、COMMITTED/DELIVERING 重试交付、
      * CANCELLING 完成取消、LOCKED 按 deadline 恢复、过期 INVITED/OPEN 自动取消）。
+     *
+     * <p>启动恢复不得因为玩家尚未登录而取消交易：离线判定只在锁到期提交时把
+     * LOCKED 退回 OPEN，资产仍留在报价中。</p>
      */
     TradeResult recover(TradeId tradeId);
+
+    /**
+     * 玩家掉线：未提交交易立即取消并把托管资产退回原主收件箱；
+     * 已进入 COMMITTING 及之后的交易只向前恢复，绝不回滚所有权。
+     * 双方同时掉线时，先处理的一方取消即可，后一方成为空操作。
+     */
+    TradeResult onDisconnect(UUID playerId);
+
+    /**
+     * 游戏内调度：推进锁定到期提交、进行中的提交/交付/取消，以及掉线或过期的未提交交易。
+     * 与 {@link #recover} 的差别是：运行中若参与者已离线，未提交交易直接取消，避免资产长期锁在托管中。
+     */
+    TradeResult advance(TradeId tradeId);
 
     /**
      * 在线玩家目录（Task 8）：只列出当前在线且未隐藏交易入口的玩家，

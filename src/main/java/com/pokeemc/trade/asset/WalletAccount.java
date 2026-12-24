@@ -17,11 +17,26 @@ public interface WalletAccount {
     boolean debit(long amount);
 
     /**
+     * 带幂等键的借记。默认实现忽略键并走 {@link #debit(long)}；
+     * 支持幂等的后端必须保证同一 {@code operationId} 只扣一次。
+     */
+    default boolean debit(String operationId, long amount) {
+        return debit(amount);
+    }
+
+    /**
      * 贷记（入账）。
      *
      * @return 是否成功
      */
     boolean credit(long amount);
+
+    /**
+     * 带幂等键的贷记。默认实现忽略键并走 {@link #credit(long)}。
+     */
+    default boolean credit(String operationId, long amount) {
+        return credit(amount);
+    }
 
     /**
      * 后端是否支持以 operation id 为键的幂等资金操作。

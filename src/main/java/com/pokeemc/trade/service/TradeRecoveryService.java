@@ -81,6 +81,9 @@ public final class TradeRecoveryService {
     /**
      * 定时过期扫描：仅处理已过期的 INVITED/OPEN 交易（交给 {@link TradeService#recover}
      * 自动取消并归还资产）。每 tick 最多处理 {@code batchLimit} 个，防卡顿。
+     *
+     * <p>游戏内完整调度请用 {@link #tick()}：它还会提交到期锁定、恢复进行中交易，
+     * 并在参与者掉线时取消未提交交易。</p>
      */
     public int sweepExpired() {
         threadChecker.check();
@@ -99,8 +102,38 @@ public final class TradeRecoveryService {
         return processed;
     }
 
+    /**
+     * 游戏内调度：对活动交易调用 {@link TradeService#advance}。
+     * 覆盖锁定倒计时结束后的提交（此前只在启动恢复时发生，导致双方确认后交易卡住）、
+     * 进行中的提交/交付，以及掉线取消。
+     */
+    public int tick() {
+        threadChecker.check();
+        int processed = 0;
+        for (PlayerTrade trade : repo.activeTrades()) {
+            if (processed >= batchLimit) {
+                break;
+            }
+            service.advance(trade.tradeId());
+            processed++;
+        }
+        return processed;
+    }
+
+    /** 玩家掉线：委托 {@link TradeService#onDisconnect}。 */
+    public void onDisconnect(UUID playerId) {
+        threadChecker.check();
+        service.onDisconnect(playerId);
+    }
+
     public TradeService service() {
         return service;
+    }
+
+    /** 当前活动交易快照，供服务端在 tick 后同步客户端。 */
+    public List<PlayerTrade> activeTrades() {
+        threadChecker.check();
+        return repo.activeTrades();
     }
 
     /** 启动恢复统计 */

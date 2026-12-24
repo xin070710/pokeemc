@@ -92,6 +92,11 @@ public final class SavedDataTradeRepository implements TradeRepository {
     }
 
     @Override
+    public java.util.Optional<TradeReceipt> getReceipt(java.util.UUID tradeId) {
+        return data.getReceipt(tradeId);
+    }
+
+    @Override
     public List<PlayerTrade> activeTrades() {
         return data.activeTrades();
     }

@@ -148,6 +148,21 @@ public final class TradeNetworkHandlers {
         });
     }
 
+    public static void onInbox(RequestTradeInboxPacket packet, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            ServerPlayer self = playerOf(context);
+            if (self == null) {
+                return;
+            }
+            TradeService service = TradeRuntime.service();
+            if (service == null) {
+                context.reply(TradeResultPacket.fail(packet.requestId(), TradeError.CAPABILITY_UNAVAILABLE));
+                return;
+            }
+            context.reply(new TradeInboxPacket(packet.requestId(), service.pendingInbox(self.getUUID())));
+        });
+    }
+
     public static void onAssetPage(RequestTradeAssetPagePacket packet, IPayloadContext context) {
         context.enqueueWork(() -> {
             ServerPlayer self = playerOf(context);
@@ -218,6 +233,12 @@ public final class TradeNetworkHandlers {
                         TradeRequestCache.CachedResult.fail(TradeError.CAPABILITY_UNAVAILABLE)));
                 return;
             }
+            UUID counterpartBefore = service.snapshot(playerId)
+                    .map(com.pokeemc.trade.service.TradeSnapshot::otherPlayerId)
+                    .orElse(null);
+            UUID tradeBefore = service.snapshot(playerId)
+                    .map(s -> s.tradeId().value())
+                    .orElse(null);
             TradeResult result;
             try {
                 result = call.invoke(service, playerId);
@@ -234,23 +255,52 @@ public final class TradeNetworkHandlers {
                     : TradeRequestCache.CachedResult.fail(result.error());
             CACHE.remember(requestId, r);
             if (result.success()) {
-                broadcastSnapshots(self);
+                UUID counterpart = counterpartBefore;
+                if (counterpart == null) {
+                    counterpart = service.snapshot(playerId)
+                            .map(com.pokeemc.trade.service.TradeSnapshot::otherPlayerId)
+                            .orElse(null);
+                }
+                UUID tradeId = tradeBefore;
+                if (tradeId == null && result.tradeId() != null) {
+                    tradeId = result.tradeId().value();
+                }
+                syncParticipants(self.server, playerId, counterpart, tradeId);
             }
             replyResult(context, requestId, r);
         });
     }
 
-    /** 成功变更后向双方各推送一次新快照（按各玩家 self 视角投影）；终态移除后无快照可推 */
-    private static void broadcastSnapshots(ServerPlayer requester) {
+    /** 服务端调度（tick / 掉线）后同步一名玩家：有快照则推送，否则通知交易结束。 */
+    public static void syncPlayer(MinecraftServer server, UUID playerId, UUID closedTradeId) {
+        if (server == null || playerId == null) {
+            return;
+        }
         TradeService service = TradeRuntime.service();
         if (service == null) {
             return;
         }
-        service.snapshot(requester.getUUID()).ifPresent(selfSnap -> {
-            UUID otherId = selfSnap.otherPlayerId();
-            sendSnapshot(requester.server, selfSnap);
-            service.snapshot(otherId).ifPresent(otherSnap -> sendSnapshot(requester.server, otherSnap));
-        });
+        var snap = service.snapshot(playerId);
+        if (snap.isPresent()) {
+            sendSnapshot(server, snap.get());
+            return;
+        }
+        if (closedTradeId == null) {
+            return;
+        }
+        ServerPlayer player = server.getPlayerList().getPlayer(playerId);
+        if (player != null) {
+            PacketDistributor.sendToPlayer(player,
+                    new TradeClosedPacket(closedTradeId, service.closeReason(closedTradeId)));
+        }
+    }
+
+    /** 同步双方；交易已结束时向仍在线的一方发送关闭包。 */
+    public static void syncParticipants(MinecraftServer server, UUID left, UUID right, UUID tradeId) {
+        syncPlayer(server, left, tradeId);
+        if (right != null && !right.equals(left)) {
+            syncPlayer(server, right, tradeId);
+        }
     }
 
     private static void sendSnapshot(MinecraftServer server, com.pokeemc.trade.service.TradeSnapshot snap) {
