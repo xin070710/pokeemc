@@ -280,6 +280,40 @@ class TradePacketDriverFlowTest {
     }
 
     @Test
+    void inviteTimeoutClosesBothClientsAndRejectsLateAccept() {
+        var created = driver.create(A, B);
+        UUID tradeId = created.tradeId().value();
+        assertEquals(TradeStatus.INVITED, clientA.snapshot().orElseThrow().status());
+        assertEquals(TradeStatus.INVITED, clientB.snapshot().orElseThrow().status());
+
+        clock.advance(com.pokeemc.trade.model.PlayerTrade.INVITE_TIMEOUT_MILLIS + 1);
+        recovery.tick();
+        driver.syncClients();
+
+        assertFalse(clientA.hasActiveTrade());
+        assertFalse(clientB.hasActiveTrade());
+        assertEquals(TradeError.TRADE_NOT_FOUND, driver.accept(B, tradeId, 0).error());
+    }
+
+    @Test
+    void openTimeoutClosesBothClientsAndReturnsItemsOnce() {
+        resolver.inventory(A).set(0, snapshot("minecraft:diamond", 2));
+        var created = driver.create(A, B);
+        UUID tradeId = created.tradeId().value();
+        driver.accept(B, tradeId, 0);
+        driver.offerItem(A, tradeId, 1, 0, 2);
+
+        clock.advance(com.pokeemc.trade.model.PlayerTrade.DEFAULT_TIMEOUT_MILLIS + 1);
+        recovery.tick();
+        driver.syncClients();
+
+        assertFalse(clientA.hasActiveTrade());
+        assertFalse(clientB.hasActiveTrade());
+        assertTrue(resolver.inventory(A).hasItem("minecraft:diamond", 2));
+        assertTrue(!resolver.inventory(B).hasItem("minecraft:diamond", 1));
+    }
+
+    @Test
     void disconnectCancelsAndClosesBothClients() {
         resolver.inventory(A).set(0, snapshot("minecraft:diamond", 3));
         var created = driver.create(A, B);

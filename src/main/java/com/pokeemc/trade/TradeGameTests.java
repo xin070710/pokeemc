@@ -178,6 +178,21 @@ public class TradeGameTests {
     }
 
     @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
+    public static void inviteTimeoutRemovesPendingTrade(GameTestHelper helper) {
+        Fixture fx = Fixture.create(helper.getLevel());
+        TradeId id = fx.service.invite(fx.idA, fx.idB).tradeId();
+        helper.assertTrue(fx.repo.getTrade(id).orElseThrow().status() == TradeStatus.INVITED,
+                "invite must stay pending before timeout");
+
+        fx.clock.advance(PlayerTrade.INVITE_TIMEOUT_MILLIS + 1);
+        fx.recovery.tick();
+
+        helper.assertTrue(fx.repo.getTrade(id).isEmpty(), "expired invite must be removed");
+        helper.assertTrue(!fx.service.accept(fx.idB, id, 0).success(), "late accept must fail");
+        helper.succeed();
+    }
+
+    @GameTest(template = "empty", templateNamespace = "poketrade", batch = BATCH, timeoutTicks = 200)
     public static void openTradeTimeoutReturnsItemsOnce(GameTestHelper helper) {
         Fixture fx = Fixture.create(helper.getLevel());
         fx.a.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 3));

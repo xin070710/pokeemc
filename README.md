@@ -5,7 +5,7 @@
 基于「等价交换」理念、面向 **Pixelmon（像素宝可梦重铸）** 的 NeoForge 附属模组：自研 EMC/PKM 经济，加上交易所、远程仓储和玩家交易。
 
 [![NeoForge](https://img.shields.io/badge/NeoForge-1.21.1-blue)](#)
-[![Version](https://img.shields.io/badge/version-1.0.0--beta.15-orange)](#)
+[![Version](https://img.shields.io/badge/version-1.0.0--beta.16-orange)](#)
 
 ---
 
