@@ -2804,14 +2804,18 @@ public class ExchangeScreen extends AbstractContainerScreen<ExchangeMenu>
             // [CHANGED] 会话 #21-H 修订：目录为空时按模式分流提示——学习模式下目录可能
             // 因「尚未出售任何物品」而空，给出可操作的引导（先卖一件）；否则走通用无匹配。
             String key = com.pokeemc.exchange.LearningModeHints.emptyCatalogKey(this.catalogMode);
-            String none = this.font.plainSubstrByWidth(
-                    t(key),
-                    Math.max(16, layout.catalogGrid().width() - 4));
-            recordText(TextLayer.MAIN, none,
-                    layout.catalogGrid().x()
-                            + (layout.catalogGrid().width() - this.font.width(none)) / 2,
-                    layout.catalogGrid().y() + layout.catalogGrid().height() / 2 - 4,
-                    PeStyle.TEXT_DIM);
+            int wrapWidth = Math.max(16, layout.catalogGrid().width() - 4);
+            var lines = com.pokeemc.exchange.LearningModeHints.wrap(t(key), wrapWidth, this.font::width);
+            int lineY = layout.catalogGrid().y() + layout.catalogGrid().height() / 2
+                    - (lines.size() * 10) / 2;
+            for (String line : lines) {
+                recordText(TextLayer.MAIN, line,
+                        layout.catalogGrid().x()
+                                + (layout.catalogGrid().width() - this.font.width(line)) / 2,
+                        lineY,
+                        PeStyle.TEXT_DIM);
+                lineY += 10;
+            }
         }
         // 目录分页指示（存入格右侧）
         int catalogPages = ExchangeUiModel.pageCount(

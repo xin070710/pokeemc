@@ -103,13 +103,16 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
                         b -> openView(View.OWN_ASSETS, AssetPageKind.ITEMS, 0))
                 .bounds(x + imageWidth - 96, y + 6, 80, 16).build();
         confirmButton = Button.builder(Component.literal("确认交易"), b -> sendConfirm())
-                .bounds(x + imageWidth - 96, y + imageHeight - 40, 80, 18).build();
+                .bounds(x + TradeScreenLayout.CONFIRM_X, y + TradeScreenLayout.BUTTON_Y,
+                        TradeScreenLayout.CONFIRM_W, TradeScreenLayout.BUTTON_H).build();
         cancelButton = Button.builder(Component.literal("取消交易"), b -> sendCancel())
-                .bounds(x + 16, y + imageHeight - 40, 72, 18).build();
+                .bounds(x + TradeScreenLayout.CANCEL_X, y + TradeScreenLayout.BUTTON_Y,
+                        TradeScreenLayout.CANCEL_W, TradeScreenLayout.BUTTON_H).build();
         backButton = Button.builder(Component.literal("← 返回"), b -> goBack())
                 .bounds(x + 8, y + imageHeight - 22, 60, 14).build();
         prefToggleButton = Button.builder(Component.literal("交付方式"), b -> togglePreference())
-                .bounds(x + 96, y + imageHeight - 40, 80, 18).build();
+                .bounds(x + TradeScreenLayout.PREF_X, y + TradeScreenLayout.BUTTON_Y,
+                        TradeScreenLayout.PREF_W, TradeScreenLayout.BUTTON_H).build();
 
         directoryPrevButton = Button.builder(Component.literal("◀"), b -> {
             if (directoryPage > 0) { directoryPage--; requestDirectory(); }
@@ -140,7 +143,8 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
         inboxButton = Button.builder(Component.literal("收件箱"), b -> openInbox())
                 .bounds(x + imageWidth - 180, y + 6, 72, 16).build();
         inboxClaimButton = Button.builder(Component.literal("领取全部"), b -> sendInboxClaim())
-                .bounds(x + imageWidth - 96, y + imageHeight - 40, 80, 18).build();
+                .bounds(x + TradeScreenLayout.CLAIM_X, y + TradeScreenLayout.BUTTON_Y,
+                        TradeScreenLayout.CLAIM_W, TradeScreenLayout.BUTTON_H).build();
 
         for (Button b : List.of(assetsButton, confirmButton, cancelButton, backButton, prefToggleButton,
                 directoryPrevButton, directoryNextButton, assetsPrevButton, assetsNextButton,
@@ -321,7 +325,7 @@ public class PlayerTradeScreen extends AbstractContainerScreen<PlayerTradeMenu> 
         }
         String fee = TradeScreenModel.feeLine(s);
         if (!fee.isEmpty()) {
-            g.drawString(font, fee, leftPos + TradeScreenLayout.FEE_X, topPos + TradeScreenLayout.STATUS_Y, 0xFFD27A);
+            g.drawString(font, fee, leftPos + TradeScreenLayout.TEXT_X, topPos + TradeScreenLayout.FEE_Y, 0xFFD27A);
         }
     }
 

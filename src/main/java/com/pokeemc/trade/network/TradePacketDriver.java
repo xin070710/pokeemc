@@ -27,6 +27,9 @@ public final class TradePacketDriver {
     private final TradeClientState clientB;
     private final UUID playerA;
     private final UUID playerB;
+    private boolean holdClientB;
+    private TradeSnapshotPacket heldSnapshotB;
+    private TradeClosedPacket heldCloseB;
 
     public TradePacketDriver(TradeService service, UUID playerA, UUID playerB,
                              TradeClientState clientA, TradeClientState clientB) {
@@ -99,20 +102,52 @@ public final class TradePacketDriver {
     }
 
     public void syncClients() {
-        syncOne(playerA, clientA, "A", "B");
-        syncOne(playerB, clientB, "B", "A");
+        syncOne(playerA, clientA, "A", "B", false);
+        syncOne(playerB, clientB, "B", "A", holdClientB);
     }
 
-    private void syncOne(UUID playerId, TradeClientState client, String selfName, String otherName) {
+    /** 模拟 B 端网络延迟：后续快照先扣住，界面暂时停在旧状态。 */
+    public void holdClientB() {
+        holdClientB = true;
+    }
+
+    /** 把扣住的快照或关闭包按线格式交给 B，模拟延迟包终于到达。 */
+    public void releaseClientB() {
+        holdClientB = false;
+        if (heldSnapshotB != null) {
+            clientB.onSnapshot(heldSnapshotB);
+            heldSnapshotB = null;
+        }
+        if (heldCloseB != null) {
+            clientB.onClosed(heldCloseB.tradeId());
+            heldCloseB = null;
+        }
+    }
+
+    /** 把一份已经编解码的旧快照直接交给客户端，用来模拟乱序到达。 */
+    public void deliverSnapshot(TradeClientState client, TradeSnapshotPacket packet) {
+        client.onSnapshot(roundTrip(TradeSnapshotPacket.STREAM_CODEC, packet));
+    }
+
+    private void syncOne(UUID playerId, TradeClientState client, String selfName, String otherName, boolean hold) {
         Optional<TradeSnapshot> snap = service.snapshot(playerId);
         if (snap.isPresent()) {
-            TradeSnapshotPacket projected = TradeSnapshotProjection.project(snap.get(), selfName, otherName);
-            client.onSnapshot(roundTrip(TradeSnapshotPacket.STREAM_CODEC, projected));
+            TradeSnapshotPacket projected = roundTrip(TradeSnapshotPacket.STREAM_CODEC,
+                    TradeSnapshotProjection.project(snap.get(), selfName, otherName));
+            if (hold) {
+                heldSnapshotB = projected;
+                return;
+            }
+            client.onSnapshot(projected);
             return;
         }
         client.snapshot().ifPresent(current -> {
             TradeClosedPacket closed = roundTrip(TradeClosedPacket.STREAM_CODEC,
                     new TradeClosedPacket(current.tradeId(), TradeClosedPacket.REASON_COMPLETED));
+            if (hold) {
+                heldCloseB = closed;
+                return;
+            }
             client.onClosed(closed.tradeId());
         });
     }

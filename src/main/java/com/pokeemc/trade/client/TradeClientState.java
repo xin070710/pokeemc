@@ -17,7 +17,7 @@ import java.util.UUID;
  * 玩家交易客户端缓存状态（计划 5.4，Task 9）。
  * <p>
  * 职责：保存当前活动交易快照、在线目录、按 kind+page 的资产页，并做防旧包覆盖：
- * 新快照 revision 必须严格大于当前；资产页 assetRevision 必须大于等于当前值才会替换。
+ * 更旧的 revision 丢弃；同一 revision 只接受状态或确认位向前的快照。资产页 assetRevision 必须大于等于当前值才会替换。
  * 退出世界（或切换服务器）时必须调用 {@link #clear()} 清空全部缓存，避免跨服务器泄漏。
  * <p>
  * 纯 JVM 可测：只依赖网络层纯 record（{@link TradeSnapshotPacket} 等），不触碰 MC 客户端类型。
@@ -40,13 +40,8 @@ public class TradeClientState {
      * 否则双端界面会停在“已报价、未确认”。
      */
     public void onSnapshot(TradeSnapshotPacket p) {
-        if (snapshot != null) {
-            if (p.revision() < snapshot.revision()) {
-                return;
-            }
-            if (p.revision() == snapshot.revision() && p.equals(snapshot)) {
-                return;
-            }
+        if (!TradeSnapshotProgress.accepts(snapshot, p)) {
+            return;
         }
         snapshot = p;
         selfPlayerId = p.selfPlayer().playerId();

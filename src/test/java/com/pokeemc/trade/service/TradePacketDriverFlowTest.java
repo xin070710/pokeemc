@@ -183,6 +183,34 @@ class TradePacketDriverFlowTest {
     }
 
     @Test
+    void delayedClientCatchesUpAndIgnoresStaleOpenSnapshot() {
+        resolver.inventory(A).set(0, snapshot("minecraft:diamond", 2));
+        resolver.inventory(B).set(0, snapshot("minecraft:emerald", 1));
+        var created = driver.create(A, B);
+        UUID tradeId = created.tradeId().value();
+        driver.accept(B, tradeId, 0);
+        long rev = driver.offerItem(A, tradeId, 1, 0, 2).revision();
+        rev = driver.offerItem(B, tradeId, rev, 0, 1).revision();
+        var staleOpen = clientB.snapshot().orElseThrow();
+
+        driver.holdClientB();
+        driver.confirm(A, tradeId, rev);
+        driver.confirm(B, tradeId, rev);
+        assertEquals(TradeStatus.LOCKED, clientA.snapshot().orElseThrow().status());
+        assertEquals(TradeStatus.OPEN, clientB.snapshot().orElseThrow().status());
+
+        driver.releaseClientB();
+        assertEquals(TradeStatus.LOCKED, clientB.snapshot().orElseThrow().status());
+        assertEquals(clientA.snapshot().orElseThrow().revision(), clientB.snapshot().orElseThrow().revision());
+        assertEquals(clientA.snapshot().orElseThrow().lockDeadlineEpochMillis(),
+                clientB.snapshot().orElseThrow().lockDeadlineEpochMillis());
+
+        driver.deliverSnapshot(clientB, staleOpen);
+        assertEquals(TradeStatus.LOCKED, clientB.snapshot().orElseThrow().status());
+        assertTrue(clientB.snapshot().orElseThrow().selfConfirmed());
+    }
+
+    @Test
     void disconnectCancelsAndClosesBothClients() {
         resolver.inventory(A).set(0, snapshot("minecraft:diamond", 3));
         var created = driver.create(A, B);

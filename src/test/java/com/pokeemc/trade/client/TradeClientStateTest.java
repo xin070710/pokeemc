@@ -73,6 +73,25 @@ class TradeClientStateTest {
     }
 
     @Test
+    void delayedOpenSnapshotDoesNotUnlockLockedTrade() {
+        state.onSnapshot(snapshot(4L));
+        TradeSnapshotPacket locked = new TradeSnapshotPacket(
+                TRADE, 4L, TradeStatus.LOCKED,
+                new TradeSnapshotPacket.PlayerSummary(SELF, "self"),
+                new TradeSnapshotPacket.PlayerSummary(OTHER, "other"),
+                TradeSnapshotPacket.OfferSummary.empty(), TradeSnapshotPacket.OfferSummary.empty(),
+                true, true, 1_000L, 4_000L,
+                TradeCapability.BUSY, TradeCapability.BUSY,
+                new DeliveryPreference(DeliveryPreference.ItemDestination.AUTO,
+                        DeliveryPreference.PokemonDestination.AUTO),
+                null);
+        state.onSnapshot(locked);
+        state.onSnapshot(snapshot(4L));
+        assertEquals(TradeStatus.LOCKED, state.snapshot().orElseThrow().status());
+        assertTrue(state.snapshot().orElseThrow().selfConfirmed());
+    }
+
+    @Test
     void staleAssetPageDoesNotOverrideNewer() {
         state.onAssetPage(assetPage(AssetPageKind.ITEMS, 0, 10L));
         state.onAssetPage(assetPage(AssetPageKind.ITEMS, 0, 9L)); // 旧 assetRevision
