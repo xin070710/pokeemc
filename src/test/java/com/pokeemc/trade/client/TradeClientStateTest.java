@@ -85,6 +85,16 @@ class TradeClientStateTest {
     }
 
     @Test
+    void closedPacketClearsMatchingTradeOnly() {
+        state.onSnapshot(snapshot(3L));
+        state.onClosed(UUID.fromString("cccccccc-cccc-cccc-cccc-cccccccccccc"));
+        assertTrue(state.hasActiveTrade());
+        state.onClosed(TRADE);
+        assertTrue(state.snapshot().isEmpty());
+        assertFalse(state.hasActiveTrade());
+    }
+
+    @Test
     void clearDropsAllCaches() {
         state.onSnapshot(snapshot(3L));
         state.onAssetPage(assetPage(AssetPageKind.PC, 2, 1L));

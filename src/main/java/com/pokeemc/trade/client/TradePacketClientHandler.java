@@ -1,6 +1,7 @@
 package com.pokeemc.trade.client;
 
 import com.pokeemc.trade.network.TradeAssetPagePacket;
+import com.pokeemc.trade.network.TradeClosedPacket;
 import com.pokeemc.trade.network.TradeDirectoryPacket;
 import com.pokeemc.trade.network.TradeResultPacket;
 import com.pokeemc.trade.network.TradeSnapshotPacket;
@@ -30,6 +31,10 @@ public final class TradePacketClientHandler {
 
     public static void onSnapshot(TradeSnapshotPacket packet, IPayloadContext context) {
         context.enqueueWork(() -> TradeClientState.INSTANCE.onSnapshot(packet));
+    }
+
+    public static void onClosed(TradeClosedPacket packet, IPayloadContext context) {
+        context.enqueueWork(() -> TradeClientState.INSTANCE.onClosed(packet.tradeId()));
     }
 
     public static void onDirectory(TradeDirectoryPacket packet, IPayloadContext context) {

@@ -14,6 +14,7 @@ import com.pokeemc.trade.network.RequestTradeAssetPagePacket;
 import com.pokeemc.trade.network.RequestTradeDirectoryPacket;
 import com.pokeemc.trade.network.SetDeliveryPreferencePacket;
 import com.pokeemc.trade.network.TradeAssetPagePacket;
+import com.pokeemc.trade.network.TradeClosedPacket;
 import com.pokeemc.trade.network.TradeDirectoryPacket;
 import com.pokeemc.trade.network.TradeResultPacket;
 import com.pokeemc.trade.network.TradeSnapshotPacket;
@@ -32,7 +33,8 @@ public class ModNetwork {
      *  [BREAKING CHANGES] 会话 #21-H：目录 Response 追加 mode 字段（学习/全高亮模式） → 5。 */
     // [CHANGED] 会话 #21-H 修订：Response 追加 sellPrices 字段（全量出售价表）为 wire 破坏性变更，5 → 6
     // [CHANGED] 会话 #29：新增 StorageChangedPacket（S2C 空载荷） → 7
-    public static final String PROTOCOL_VERSION = "7";
+    // [CHANGED] round 1：新增 TradeClosedPacket（S2C）→ 8
+    public static final String PROTOCOL_VERSION = "8";
 
     @SubscribeEvent
     public static void register(final RegisterPayloadHandlersEvent event) {
@@ -88,6 +90,7 @@ public class ModNetwork {
         // 阶段 4 Task 8：玩家交易 S2C（统一回执 + 快照 + 目录/资产页响应）
         registrar.playToClient(TradeResultPacket.TYPE, TradeResultPacket.STREAM_CODEC, TradePacketClientHandler::onResult);
         registrar.playToClient(TradeSnapshotPacket.TYPE, TradeSnapshotPacket.STREAM_CODEC, TradePacketClientHandler::onSnapshot);
+        registrar.playToClient(TradeClosedPacket.TYPE, TradeClosedPacket.STREAM_CODEC, TradePacketClientHandler::onClosed);
         registrar.playToClient(TradeDirectoryPacket.TYPE, TradeDirectoryPacket.STREAM_CODEC, TradePacketClientHandler::onDirectory);
         registrar.playToClient(TradeAssetPagePacket.TYPE, TradeAssetPagePacket.STREAM_CODEC, TradePacketClientHandler::onAssetPage);
         PokeEMC.LOGGER.info("PokeEMC: registered network payloads");

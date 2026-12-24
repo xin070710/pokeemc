@@ -484,6 +484,43 @@ public final class TradeServiceImpl implements TradeService {
         }
     }
 
+    @Override
+    public TradeResult onDisconnect(UUID playerId) {
+        threadChecker.check();
+        Optional<PlayerTrade> opt = repo.findTradeOf(playerId);
+        if (opt.isEmpty()) {
+            return TradeResult.ok(null, 0);
+        }
+        PlayerTrade trade = opt.get();
+        if (trade.status().cancellable()) {
+            return cancelInternal(trade, now());
+        }
+        if (trade.status() == TradeStatus.CANCELLING || trade.status().committingOrLater()) {
+            return recover(trade.tradeId());
+        }
+        return TradeResult.ok(trade.tradeId(), trade.revision());
+    }
+
+    @Override
+    public TradeResult advance(TradeId tradeId) {
+        threadChecker.check();
+        Optional<PlayerTrade> opt = repo.getTrade(tradeId);
+        if (opt.isEmpty()) {
+            return TradeResult.fail(tradeId, TradeError.TRADE_NOT_FOUND);
+        }
+        PlayerTrade trade = opt.get();
+        long now = now();
+        boolean participantOffline = !resolver.isOnline(trade.leftPlayerId())
+                || !resolver.isOnline(trade.rightPlayerId());
+        if (trade.status().cancellable() && (participantOffline || trade.expired(now))) {
+            return cancelInternal(trade, now);
+        }
+        if (trade.status() == TradeStatus.LOCKED && participantOffline) {
+            return cancelInternal(trade, now);
+        }
+        return recover(tradeId);
+    }
+
     /** LOCKED 到期后的重新校验：双方在线 + quote 未失效；失败回 OPEN 并持久化 */
     private CommitPrep revalidateLocked(PlayerTrade trade, long now) {
         TradeId tradeId = trade.tradeId();

@@ -3,6 +3,9 @@ package com.pokeemc.trade.service;
 import org.slf4j.Logger;
 import com.mojang.logging.LogUtils;
 
+import com.pokeemc.trade.model.PlayerTrade;
+
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -89,6 +92,42 @@ public final class TradeRuntime {
         } catch (Exception e) {
             LOGGER.error("PokeEMC: trade expiry sweep crashed", e);
             return 0;
+        }
+    }
+
+    /** 服务端 tick：推进锁定提交、进行中交易与掉线取消 */
+    public static int tick() {
+        TradeRecoveryService r = recovery;
+        if (r == null) {
+            return 0;
+        }
+        try {
+            return r.tick();
+        } catch (Exception e) {
+            LOGGER.error("PokeEMC: trade tick crashed", e);
+            return 0;
+        }
+    }
+
+    /** 当前活动交易；未装配返回空列表 */
+    public static List<PlayerTrade> activeTrades() {
+        TradeRecoveryService r = recovery;
+        if (r == null) {
+            return List.of();
+        }
+        return r.activeTrades();
+    }
+
+    /** 玩家掉线：取消未提交交易或向前恢复已提交交易 */
+    public static void onDisconnect(UUID playerId) {
+        TradeRecoveryService r = recovery;
+        if (r == null) {
+            return;
+        }
+        try {
+            r.onDisconnect(playerId);
+        } catch (Exception e) {
+            LOGGER.error("PokeEMC: trade disconnect handling failed for {}", playerId, e);
         }
     }
 }

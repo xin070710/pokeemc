@@ -2,53 +2,81 @@
 
 > **让宝可梦世界拥有等价交换的无限可能。**
 
-基于「等价交换」理念、面向 **Pixelmon（像素宝可梦重铸）** 的 NeoForge 附属模组：保留最简约的 EMC 经济，加入**交易系统、远程仓储与购物车**，为生存与收集流程带来全新体验。
+基于「等价交换」理念、面向 **Pixelmon（像素宝可梦重铸）** 的 NeoForge 附属模组：自研 EMC/PKM 经济，加上交易所、远程仓储和玩家交易。
 
 [![NeoForge](https://img.shields.io/badge/NeoForge-1.21.1-blue)](#)
-[![Version](https://img.shields.io/badge/version-1.0.0--beta.1-orange)](#)
+[![Version](https://img.shields.io/badge/version-1.0.0--beta.2-orange)](#)
 
 ---
 
-## 特性一览
+## 中文说明
 
-- 🪙 **交易与购物车** — 交易所三栏界面、目录式交易、批量买入与背包一键出售、钱包余额自动同步、购物车集中结算
-- ⚡ **最简约的等价交换** — EMC 价值体系、能量凝聚器、转化桌 & 便携转化桌
-- 📦 **远程仓储与权限** — 远程浏览所有箱子/潜影盒/凝聚器、搜索排序、半径扫描、批量操作
-- 🔒 **仓储保护** — 认领后防破坏/防爆炸/防活塞搬运；双箱被拆一半认领记录自动迁移，不丢归属
-- 🔑 **权限分享（ACL）** — 把查看/存入/取出/管理权限精确分享给朋友
-- 🤝 **玩家交易（测试中）** — 玩家间面对面交易已进入测试，仍在完善
+PokeEMC 把等价交换带进 Pixelmon 生存：物品有 EMC（本模组里也叫 PKM / 宝可元），可以卖给交易所、用转化桌兑换，也可以和另一名玩家做托管交易。
 
-## 兼容信息
+**当前能玩的组合只有一种：Minecraft 1.21.1 + NeoForge 21.1.x + Pixelmon。**  
+截至 2026-12-24，Minecraft 最新正式版是 **26.4.1**，但 Pixelmon 官方仍只提供 1.21.1（以及更老的 1.20.2 / 1.20.1 / 1.16.5 / 1.12.2）。没有 Pixelmon 的版本，本模组不能宣称支持。详见 [`docs/VERSION_SUPPORT.md`](docs/VERSION_SUPPORT.md)。
 
-| 项目 | 内容 |
-|---|---|
-| 游戏版本 | **1.21.1** |
-| 加载器 | **NeoForge** |
-| 前置模组 | **Pixelmon（像素宝可梦重铸）** |
-| 当前状态 | 测试版（Beta） |
+### 特性
 
-> ⚠️ 本模组**仅支持 NeoForge 1.21.1**，且必须安装 Pixelmon 方可运行。
+- **交易所与购物车** — 三栏界面、批量买入、背包/仓储出售、钱包同步
+- **等价交换** — EMC 价值、能量凝聚器、转化桌、便携转化桌
+- **远程仓储** — 浏览箱子/潜影盒/凝聚器，搜索、ACL、认领保护
+- **玩家交易** — 物品、宝可元、宝可梦托管交易；锁定倒计时后自动成交；掉线取消并退回托管；双方掉线也不会复制或吞掉资产
+- **估价命令** — `/poketrade emc` 查看手持物品的买价、卖价和整叠价值
 
-## 安装
+### 安装
 
-1. 安装 **NeoForge 1.21.1** 并启动一次生成必要目录；
-2. 安装 **Pixelmon** 到 `mods` 文件夹；
-3. 将 **PokeEMC** 的 `.jar` 放入 `mods` 文件夹；
-4. 启动游戏，进入世界后即可使用。
+1. 安装 NeoForge 1.21.1（Pixelmon 9.4.x 需要 21.1.248 或更高）并启动一次；
+2. 把 Pixelmon 放进 `mods`；
+3. 把 PokeEMC 的 `.jar` 放进 `mods`；
+4. 客户端与服务端必须使用同一协议版本（当前为 **8**）。
 
-推荐搭配的客户端优化/辅助模组清单见 [`docs/CLIENT_MODS_LIST.md`](docs/CLIENT_MODS_LIST.md)（可选）。
+### 从源码构建
 
-## 下载渠道
+需要 **JDK 21**。Pixelmon 不能再分发，请自行把 jar 放到 `libs/pixelmon.jar`（或仓库旁边的 `../pixelmon.jar`）。
 
-- **GitHub Releases**：[PokeEMC 1.0.0-beta.1](https://github.com/s18302277913/pokeemc/releases/tag/v1.0.0-beta.1)
-- **CurseForge**：`[发布后补链接]`
-- **Modrinth**：`[发布后补链接]`
-- **MC百科（MCMOD）**：`[发布后补链接]`
+```bash
+./gradlew build
+```
 
-> 下载前请核对 NeoForge + 1.21.1 版本文件；发布渠道以作者公告为准，谨防第三方篡改。
+Windows 若 Gradle worker 仍按 GBK 读参数文件，可临时加上 `-Dfile.encoding=GBK`。默认已改为 UTF-8，便于 Linux / CI。
 
-## 致谢与声明
+### 玩家交易怎么保证安全
 
-- EMC 机制致敬开源「等价交换」系列（ProjectE / Equivalent Exchange 理念），为独立开发的附属模组；
-- 本模组为 Pixelmon 社区模组，与 Pixelmon 官方无隶属关系；
-- 测试版可能随时更新/调整，请及时备份存档。
+- 报价物品会先离开背包，进入托管，确认前不能拿去别处用；
+- 双方确认同一 revision 后锁定 3 秒，到期由服务端 tick 提交；
+- 提交之后所有权切换不可回滚，未领到的东西进收件箱，登录再领；
+- 任一方在提交前掉线：交易取消，托管退回原主收件箱；
+- 双方同时掉线：同样取消并分别退回，不会各留一份。
+
+### 路线与已知限制
+
+- 路线图：[`docs/ROADMAP.md`](docs/ROADMAP.md)
+- 第 1 轮审计：[`docs/AUDIT_ROUND1.md`](docs/AUDIT_ROUND1.md)
+- 玩家交易已接上提交与掉线处理，仍需在真实 Pixelmon 客户端里走一遍
+- 仅支持 NeoForge 1.21.1
+
+---
+
+## English summary
+
+PokeEMC is a Pixelmon addon for **NeoForge 1.21.1**. It ships its own EMC economy (it does not require ProjectE), an exchange, remote storage, and escrowed player trading.
+
+As of 2026-12-24 the latest Minecraft Java release is **26.4.1**. Official Pixelmon builds still stop at **1.21.1**. This project therefore supports only 1.21.1 until Pixelmon publishes a later version. See [`docs/VERSION_SUPPORT.md`](docs/VERSION_SUPPORT.md).
+
+Build with JDK 21 after placing Pixelmon at `libs/pixelmon.jar`:
+
+```bash
+./gradlew build
+```
+
+## 下载
+
+- GitHub Releases：以本仓库发布页为准
+- CurseForge / Modrinth / MC百科：`[发布后补链接]`
+
+## 致谢
+
+- EMC 机制致敬 ProjectE / Equivalent Exchange，本模组为独立实现的附属，不捆绑 ProjectE；
+- 本模组与 Pixelmon 官方无隶属关系；
+- 测试版请先备份存档。

@@ -38,6 +38,14 @@ public class TradeClientState {
         selfPlayerId = p.selfPlayer().playerId();
     }
 
+    /** 交易结束：仅当关闭的是当前快照对应交易时清空，避免误清下一笔交易 */
+    public void onClosed(UUID tradeId) {
+        if (snapshot != null && snapshot.tradeId().equals(tradeId)) {
+            snapshot = null;
+            assetPages.clear();
+        }
+    }
+
     /** 处理目录响应；目录无版本号，直接替换 */
     public void onDirectory(TradeDirectoryPacket p) {
         directory = p;
